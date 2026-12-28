@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "myapp",
+  "name": "我的应用",
+  "subtitle": "接入新应用的示例模板",
+  "description": "把本目录复制为 adapters\\<id>（目录名必须等于 id，且不能以下划线开头），修改本文件并放入 backend 脚本。以 _ 开头的目录会被程序忽略。",
+  "backend": "backend.ps1",
+  "accent": "#7C5CFC",
+  "itemNoun": "实例",
+  "order": 50
+}

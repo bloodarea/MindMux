@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# PyInstaller / build outputs
+build/
+dist/
+*.spec
+/_internal/
+/多开助手.exe
+/多开助手.spec
+
+# Editors / OS
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
+
+# Local scratch / debug
+research/
+*.tmp
+docs/integration-debug.log

@@ -1,0 +1,74 @@
+{
+  "time": "2026-12-29 04:29:03",
+  "root": "C:\\Users\\Administrator\\AppData\\Local\\MultiOpen\\profiles\\chatgpt",
+  "exe": "F:\\SourceCodeLibrary\\Projects\\MultiOpen\\dist\\多开助手\\多开助手.exe",
+  "baseline_main_pids": [
+    1972
+  ],
+  "profiles": [
+    {
+      "id": "acc-8b69f5",
+      "label": "账号 1"
+    },
+    {
+      "id": "acc-a4b43e",
+      "label": "账号 2"
+    }
+  ],
+  "launch": {
+    "ok": true,
+    "action": "launch",
+    "name": "acc-8b69f5",
+    "status": "started",
+    "pid": 5572,
+    "verified": true
+  },
+  "window": {
+    "hwnd": 8722610,
+    "title": "多开助手",
+    "rect": [
+      470,
+      175,
+      1466,
+      904
+    ]
+  },
+  "shot": "F:\\SourceCodeLibrary\\Projects\\MultiOpen\\docs\\screenshots\\main.png",
+  "shot_size": [
+    980,
+    690
+  ],
+  "helper_alive": true,
+  "helper_pid": 42324,
+  "main_pids_during": [
+    1972,
+    5572
+  ],
+  "new_main_pids": [
+    5572
+  ],
+  "helper_exited": true,
+  "stop": {
+    "ok": true,
+    "action": "stop",
+    "name": "acc-8b69f5",
+    "status": "stopped",
+    "stopped": 10
+  },
+  "profiles_final": [
+    {
+      "name": "acc-8b69f5",
+      "running": false,
+      "pid": null,
+      "loggedIn": false
+    },
+    {
+      "name": "acc-a4b43e",
+      "running": false,
+      "pid": null,
+      "loggedIn": false
+    }
+  ],
+  "baseline_unchanged": true,
+  "result": "PASS"
+}

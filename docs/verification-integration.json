@@ -1,0 +1,49 @@
+{
+  "started_at": "2026-12-29 04:27:18",
+  "steps": [
+    "doctor/list",
+    "create-open-two",
+    "stop-A-keeps-B",
+    "relaunch-A-persistent",
+    "stop-all",
+    "delete-all"
+  ],
+  "temp_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\multiopen-ui-real-5kiq_ns8",
+  "baseline_default_main_pids": [
+    1972
+  ],
+  "doctor": {
+    "packageVersion": "26.1218.6710.0",
+    "packageFamily": "OpenAI.Codex_2p2nqsd0c76g0",
+    "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\multiopen-ui-real-5kiq_ns8\\profiles\\chatgpt",
+    "isolationHooksFound": true
+  },
+  "instances": [
+    {
+      "id": "acc-fe8c7d",
+      "pid": 48312,
+      "label": "集成账号 A"
+    },
+    {
+      "id": "acc-11eeb4",
+      "pid": 31492,
+      "label": "集成账号 B"
+    }
+  ],
+  "baseline_unchanged_after_open": true,
+  "relaunch_counts": {
+    "codex-home": [
+      171,
+      271
+    ],
+    "electron": [
+      693,
+      1075
+    ]
+  },
+  "baseline_default_main_pids_after": [
+    1972
+  ],
+  "finished_at": "2026-12-29 04:28:03",
+  "result": "PASS"
+}
