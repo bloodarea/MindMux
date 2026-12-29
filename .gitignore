@@ -8,8 +8,8 @@ build/
 dist/
 *.spec
 /_internal/
-/多开助手.exe
-/多开助手.spec
+/MindMux.exe
+/MindMux.spec
 
 # Editors / OS
 .idea/

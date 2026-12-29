@@ -4,7 +4,7 @@
 级别：测试事故（产品代码缺陷 → 已修复 + 加护栏）；未读凭据、未删文件、未影响默认实例存活
 处置：已按安全事件上报队长；默认数据**未回滚/未改写**（无备份，无法恢复原字节）
 
-> **迁移说明**：事故发生时本项目位于临时工作区 `chatgpt-multi\`，当时根 `launcher.ps1` 是该版本源文件。最终项目迁入 `F:\SourceCodeLibrary\Projects\MultiOpen` 后，唯一维护位置是 `adapters\chatgpt\launcher.ps1`（已含全部修复与护栏）。下文保留事故当时路径与证据原样。
+> **迁移说明**：事故发生时本项目位于临时工作区 `chatgpt-multi\`，当时根 `launcher.ps1` 是该版本源文件。最终项目迁入 `F:\SourceCodeLibrary\Projects\MindMux` 后，唯一维护位置是 `adapters\chatgpt\launcher.ps1`（已含全部修复与护栏）。下文保留事故当时路径与证据原样。
 
 ## 1. 一句话
 
@@ -122,5 +122,5 @@ start "" /min "<exe>" --user-data-dir="C:\Users\...\alpha\electron"
 * `C:\Users\Administrator\.codex\config.toml` 等 22 个文件的**原有字节未回滚**（无备份；按指示不尝试改写默认数据）。
   其中 `config.toml` 现为应用改写后的 3372 字节版本。
 * 生成的两个临时 arg0 目录 `~/.codex\tmp\arg0-windows\codex-arg0FoQfXd`、`codex-arg0VIfvmI` 为应用自建（正常清理机制由应用负责）。
-* 回收站中留有若干 `cgpt-multi-backend-test-*` / dev 测试 profile 条目（`remove` 的回收站语义所致）。
+* 回收站中留有若干 `mindmux-backend-test-*` / dev 测试 profile 条目（`remove` 的回收站语义所致）。
 * 后续若 App 更新改变 `CODEX_HOME`/`CODEX_ELECTRON_USER_DATA_PATH` 钩子名称，需重新评估隔离（`doctor.isolationHooksFound` 会显示 false）。

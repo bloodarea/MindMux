@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""多开助手 —— Tkinter 图形界面（中文，多应用适配器工作台）。
+"""MindMux —— Tkinter 图形界面（中文，多应用适配器工作台）。
 
 * 应用适配器来自 adapters/<id>/adapter.json（见 adapter_model.py）；首版内置 ChatGPT。
 * 每个适配器拥有独立的 profile 根目录、BackendClient、doctor/list 缓存与进行中操作。
@@ -717,7 +717,7 @@ class AdapterSession:
 # 主应用
 # ---------------------------------------------------------------------------
 
-class MultiOpenApp:
+class MindMuxApp:
     def __init__(self, root, client=None, env=None, start_polling=True,
                  adapters_dir=None):
         self.root = root
@@ -1182,7 +1182,7 @@ class MultiOpenApp:
         if not os.path.isdir(self.adapters_dir):
             MessageDialog(self, title="适配器目录", heading="未找到适配器目录",
                           message="路径：%s\n\n请确认 adapters 目录与程序（或项目根）位于同一位置，"
-                                  "也可用环境变量 MULTIOPEN_ADAPTERS_DIR 指定。" % self.adapters_dir,
+                                  "也可用环境变量 MINDMUX_ADAPTERS_DIR 指定。" % self.adapters_dir,
                           detail="", level="warning", button_text="知道了")
             return
         try:
@@ -1519,7 +1519,7 @@ class MultiOpenApp:
         if self._adapters_missing:
             rows.append({"level": "warning",
                          "text": "未找到适配器目录：%s。请确认 adapters 目录与程序位于同一位置，"
-                                 "或设置环境变量 MULTIOPEN_ADAPTERS_DIR。" % self.adapters_dir})
+                                 "或设置环境变量 MINDMUX_ADAPTERS_DIR。" % self.adapters_dir})
         if self.session is None:
             rows.append({"level": "error",
                          "text": "没有可用的应用适配器。请在适配器目录中放入 <id>\\adapter.json "
@@ -2217,17 +2217,13 @@ class MultiOpenApp:
             pass
 
 
-# 兼容旧名字（内部/测试使用）
-ChatGptMultiApp = MultiOpenApp
-
-
 # ---------------------------------------------------------------------------
 # 入口
 # ---------------------------------------------------------------------------
 
 def main(argv=None):
     root = tk.Tk()
-    MultiOpenApp(root)
+    MindMuxApp(root)
     root.mainloop()
     return 0
 

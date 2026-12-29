@@ -1,7 +1,7 @@
 {
-  "time": "2026-12-29 04:29:03",
-  "root": "C:\\Users\\Administrator\\AppData\\Local\\MultiOpen\\profiles\\chatgpt",
-  "exe": "F:\\SourceCodeLibrary\\Projects\\MultiOpen\\dist\\多开助手\\多开助手.exe",
+  "time": "2026-12-29 11:26:42",
+  "root": "C:\\Users\\Administrator\\AppData\\Local\\MindMux\\profiles\\chatgpt",
+  "exe": "F:\\SourceCodeLibrary\\Projects\\MindMux\\dist\\MindMux\\MindMux.exe",
   "baseline_main_pids": [
     1972
   ],
@@ -20,12 +20,12 @@
     "action": "launch",
     "name": "acc-8b69f5",
     "status": "started",
-    "pid": 5572,
+    "pid": 47372,
     "verified": true
   },
   "window": {
-    "hwnd": 8722610,
-    "title": "多开助手",
+    "hwnd": 1579950,
+    "title": "MindMux",
     "rect": [
       470,
       175,
@@ -33,19 +33,19 @@
       904
     ]
   },
-  "shot": "F:\\SourceCodeLibrary\\Projects\\MultiOpen\\docs\\screenshots\\main.png",
+  "shot": "F:\\SourceCodeLibrary\\Projects\\MindMux\\docs\\screenshots\\main.png",
   "shot_size": [
     980,
     690
   ],
   "helper_alive": true,
-  "helper_pid": 42324,
+  "helper_pid": 6220,
   "main_pids_during": [
     1972,
-    5572
+    47372
   ],
   "new_main_pids": [
-    5572
+    47372
   ],
   "helper_exited": true,
   "stop": {
@@ -53,7 +53,7 @@
     "action": "stop",
     "name": "acc-8b69f5",
     "status": "stopped",
-    "stopped": 10
+    "stopped": 11
   },
   "profiles_final": [
     {

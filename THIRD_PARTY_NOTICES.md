@@ -1,6 +1,6 @@
 # Third-Party Notices / 第三方声明
 
-MultiOpen（多开助手）自身源代码以 MIT License 发布，见 [`LICENSE`](LICENSE)。
+MindMux（MindMux）自身源代码以 MIT License 发布，见 [`LICENSE`](LICENSE)。
 
 ## 启动思路与安全设计参考
 
@@ -42,13 +42,13 @@ SOFTWARE.
 
 ## 构建/分发中包含的第三方运行库
 
-`dist/多开助手/` 由 PyInstaller 6.x 打包，包含（或通过系统提供）：
+`dist/MindMux/` 由 PyInstaller 6.x 打包，包含（或通过系统提供）：
 
 - **CPython 3.13** — Python Software Foundation License Version 2
 - **Tcl/Tk** — Tcl/Tk License（BSD 风格）
 - **PyInstaller bootloader** — GPL-2.0-or-later，附带允许将打包应用以其它许可证分发的 bootloader exception
 
-对应的许可证文本随这些组件在上游项目中提供；若将 `dist/多开助手/` 单独再分发，请同时保留本声明与上述上游许可信息。
+对应的许可证文本随这些组件在上游项目中提供；若将 `dist/MindMux/` 单独再分发，请同时保留本声明与上述上游许可信息。
 
 ## 商标
 

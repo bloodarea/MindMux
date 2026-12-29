@@ -26,7 +26,7 @@ param(
     [Parameter(Position = 0)]
     [string]$Action = '',
 
-    [string]$Root = (Join-Path $env:LOCALAPPDATA 'MultiOpen\profiles\chatgpt'),
+    [string]$Root = (Join-Path $env:LOCALAPPDATA 'MindMux\profiles\chatgpt'),
 
     [string]$Name = '',
 

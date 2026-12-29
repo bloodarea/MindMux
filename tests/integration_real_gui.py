@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """真实 ChatGPT 适配器 + 真实 Tkinter 界面回调的集成验收（不读取/登录账号）。
 
-在真实 Tk mainloop 中，通过程序化调用与按钮相同的回调入口驱动 MultiOpenApp：
+在真实 Tk mainloop 中，通过程序化调用与按钮相同的回调入口驱动 MindMuxApp：
   doctor/list → 新建 A 并打开 → 新建 B 并打开 → 验证两个真实 ChatGPT 实例并行
   → 停止 A（B 继续运行）→ 重开 A 并验证同一数据目录持久 → 停止并删除 A/B。
 
-启动使用 MULTIOPEN_TEST_MINIMIZE=1，使真实 ChatGPT 测试实例最小化；所有临时
+启动使用 MINDMUX_TEST_MINIMIZE=1，使真实 ChatGPT 测试实例最小化；所有临时
 profile 位于 ASCII 临时根，绝不触碰默认 ChatGPT 数据。结束后清理。
 
     python tests/integration_real_gui.py --json docs/verification-integration.json
@@ -183,7 +183,7 @@ class Driver:
                         os.path.join("adapters", "chatgpt", "launcher.ps1")),
                         "已加载真实 adapters/chatgpt/launcher.ps1")
                     check(s.client.root == os.path.join(self.base, "profiles", "chatgpt"),
-                          "ChatGPT 数据根指向临时 MULTIOPEN_ROOT/chatgpt")
+                          "ChatGPT 数据根指向临时 MINDMUX_ROOT/chatgpt")
                     check(bool(s.doctor and s.doctor.get("packageInstalled")),
                           "doctor：已检测到本机 ChatGPT 商店应用")
                     check(s.doctor.get("inPackageLaunchAvailable") is True,
@@ -350,14 +350,14 @@ def main(argv=None):
     s = None
     try:
         temp_parent = os.path.join(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()), "Temp")
-        base = tempfile.mkdtemp(prefix="multiopen-ui-real-", dir=temp_parent)
+        base = tempfile.mkdtemp(prefix="mindmux-ui-real-", dir=temp_parent)
         profiles_base = os.path.join(base, "profiles")
-        os.environ["MULTIOPEN_ROOT"] = profiles_base
-        os.environ["MULTIOPEN_TEST_MINIMIZE"] = "1"
-        for key in ("CHATGPT_MULTI_ROOT", "CHATGPT_MULTI_BACKEND",
-                    "CHATGPT_MULTI_TEST_MINIMIZE", "CHATGPT_MULTI_MOCK_STATE",
-                    "CHATGPT_MULTI_MOCK_LOG", "CHATGPT_MULTI_MOCK_MODE",
-                    "MULTIOPEN_ADAPTERS_DIR"):
+        os.environ["MINDMUX_ROOT"] = profiles_base
+        os.environ["MINDMUX_TEST_MINIMIZE"] = "1"
+        for key in ("MINDMUX_CHATGPT_ROOT", "MINDMUX_BACKEND",
+                    "MINDMUX_TEST_MINIMIZE", "MINDMUX_MOCK_STATE",
+                    "MINDMUX_MOCK_LOG", "MINDMUX_MOCK_MODE",
+                    "MINDMUX_ADAPTERS_DIR"):
             os.environ.pop(key, None)
         summary["temp_root"] = base
         baseline_pids = get_chatgpt_main_pids()
@@ -365,7 +365,7 @@ def main(argv=None):
         print("temp_root=", base, " baseline_main_pids=", baseline_pids, flush=True)
 
         root = tk.Tk()
-        app = appmod.MultiOpenApp(root, start_polling=True)
+        app = appmod.MindMuxApp(root, start_polling=True)
         s = app.session
         driver = Driver(root, app, base, summary, baseline_pids)
         driver.set_phase("init", 30)
@@ -379,7 +379,7 @@ def main(argv=None):
         print("ERROR:", summary["error"], flush=True)
         traceback.print_exc(limit=4)
     finally:
-        keep_failed = (os.environ.get("MULTIOPEN_INTEGRATION_KEEP_FAIL") == "1"
+        keep_failed = (os.environ.get("MINDMUX_INTEGRATION_KEEP_FAIL") == "1"
                        and not (driver and driver.ok and driver.error is None))
         if s is None and app is not None:
             s = app.session

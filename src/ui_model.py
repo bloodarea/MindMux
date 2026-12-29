@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""多开助手（MultiOpen）—— 纯逻辑层。
+"""MindMux—— 纯逻辑层。
 
 本模块不依赖 tkinter，也不依赖 Pillow，便于单元测试。
 包含：路径解析（数据根 / launcher.ps1 / PowerShell）、BackendClient、
@@ -24,12 +24,12 @@ import adapter_model
 # 常量
 # ---------------------------------------------------------------------------
 
-APP_TITLE = "多开助手"
+APP_TITLE = "MindMux"
 APP_SUBTITLE = "多应用 · 多实例 · 各自独立的数据与登录状态"
 
-ROOT_ENV = "CHATGPT_MULTI_ROOT"
-BACKEND_ENV = "CHATGPT_MULTI_BACKEND"
-MINIMIZE_ENV = "CHATGPT_MULTI_TEST_MINIMIZE"
+ROOT_ENV = "MINDMUX_CHATGPT_ROOT"
+BACKEND_ENV = "MINDMUX_BACKEND"
+MINIMIZE_ENV = "MINDMUX_TEST_MINIMIZE"
 
 LAUNCHER_NAME = "launcher.ps1"
 PROFILE_META_NAME = "profile.json"
@@ -45,7 +45,7 @@ POLL_INTERVAL_MS = 2500
 ACTIONS = ("doctor", "list", "prepare", "launch", "stop", "remove")
 NAME_ACTIONS = ("prepare", "launch", "stop", "remove")
 
-DEFAULT_ROOT_PARTS = ("MultiOpen", "profiles")
+DEFAULT_ROOT_PARTS = ("MindMux", "profiles")
 
 AVATAR_COLORS = (
     "#10A37F",
@@ -79,21 +79,21 @@ def is_ascii_abs_path(path):
 
 
 def default_root(env=None):
-    """旧兼容入口的默认数据根：%LOCALAPPDATA%\\MultiOpen\\profiles。
+    """单 ChatGPT 直连兼容入口的默认数据根：%LOCALAPPDATA%\\MindMux\\profiles\\chatgpt。
 
     多适配器界面使用 adapter_model.resolve_adapter_root(<id>)，实际默认根是
-    %LOCALAPPDATA%\\MultiOpen\\profiles\\<adapter-id>。
+    %LOCALAPPDATA%\\MindMux\\profiles\\<adapter-id>。
     """
     env = os.environ if env is None else env
     local = env.get("LOCALAPPDATA")
     if not local:
         home = env.get("USERPROFILE") or os.path.expanduser("~")
         local = os.path.join(home, "AppData", "Local")
-    return os.path.join(local, *DEFAULT_ROOT_PARTS)
+    return os.path.join(local, *DEFAULT_ROOT_PARTS, "chatgpt")
 
 
 def resolve_root(root=None, env=None):
-    """解析数据根：显式参数 > CHATGPT_MULTI_ROOT > 默认值；总是返回绝对路径。"""
+    """解析数据根：显式参数 > MINDMUX_CHATGPT_ROOT > 默认值；总是返回绝对路径。"""
     env = os.environ if env is None else env
     raw = root if root not in (None, "") else env.get(ROOT_ENV)
     if raw is not None and str(raw).strip():
@@ -117,7 +117,7 @@ def project_root():
 def resolve_backend_path(backend=None, env=None, frozen=None, executable=None):
     """旧兼容入口的后台发现顺序。
 
-    显式参数 > CHATGPT_MULTI_BACKEND >
+    显式参数 > MINDMUX_BACKEND >
     frozen: exe 同目录\\adapters\\chatgpt\\launcher.ps1；
     源码: 项目根\\adapters\\chatgpt\\launcher.ps1。
     实际多适配器界面通过 Adapter.backend 传入路径，不依赖本兼容函数。
@@ -460,7 +460,7 @@ ERROR_MESSAGES = {
     "profile_data_not_isolated": (
         "未检测到独立数据写入，为保护主账号已中止该实例；可能是 ChatGPT 更新导致，请先运行环境检查。"
     ),
-    "unsupported_path": "数据目录路径不受支持（需为纯 ASCII 的绝对路径）。请把环境变量 CHATGPT_MULTI_ROOT 设为纯英文路径后重试。",
+    "unsupported_path": "数据目录路径不受支持（需为纯 ASCII 的绝对路径）。请把环境变量 MINDMUX_ROOT 设为纯英文的 profiles 根目录后重试。",
     "unsupported_version": (
         "本次启动失败：后台提示此 ChatGPT 版本尚未验证并拒绝了启动。请点击「刷新」或「检查环境」后重试；这不是永久限制。"
     ),
@@ -468,7 +468,7 @@ ERROR_MESSAGES = {
     "launch_failed": "启动 ChatGPT 窗口失败。请先运行环境检查，确认应用已正确安装后重试。",
     "empty": "后台没有返回任何结果。请确认 launcher.ps1 可正常运行后重试。",
     "timeout": "后台响应超时。请稍候重试，或检查是否有安全软件拦截了后台脚本。",
-    "backend_not_found": "找不到后台脚本 launcher.ps1。请确认它与本程序位于同一目录，或设置环境变量 CHATGPT_MULTI_BACKEND。",
+    "backend_not_found": "找不到后台脚本 launcher.ps1。请确认它与本程序位于同一目录，或设置环境变量 MINDMUX_BACKEND。",
     "powershell_not_found": "找不到 PowerShell（pwsh / powershell.exe），无法调用后台脚本。",
     "invalid_response": "后台返回了无法识别的内容，请确认 launcher.ps1 的版本与界面匹配。",
     "metadata_failed": "写入实例元数据失败，已回滚本次创建。请检查数据目录的写入权限。",
@@ -567,8 +567,8 @@ PILL_NOT_INSTALLED = "未检测到 ChatGPT"
 
 NOTICE_NOT_INSTALLED_TEMPLATE = "未检测到 %s。请先安装后点击「重新检查」。"
 NOTICE_ROOT_ASCII = (
-    "数据目录包含非 ASCII 字符，后台无法安全使用该路径。请把环境变量 CHATGPT_MULTI_ROOT 设为纯英文路径"
-    "（或设置 MULTIOPEN_ROOT 为纯英文的 profiles 根目录，例如 D:\\MultiOpen\\profiles），然后点击「重新检查」。"
+    "数据目录包含非 ASCII 字符，后台无法安全使用该路径。请把环境变量 MINDMUX_ROOT 设为纯英文的 profiles 根目录"
+    "（例如 D:\\MindMuxData\\profiles），然后点击「重新检查」。"
 )
 NOTICE_IN_PACKAGE_LAUNCH = (
     "当前环境不支持从安装包内启动 ChatGPT（inPackageLaunchAvailable=false），因此暂时无法打开实例。"

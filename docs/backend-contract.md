@@ -30,14 +30,14 @@ pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1
 
 * 运行环境：仅需 PowerShell 7 可用函数（实测 pwsh 7.6.6 / Windows）。不需要管理员会话；**无任何网络请求**。
 * 不登录账号，不读取 auth/token，不修改用户默认 ChatGPT 实例与默认数据目录。
-* 测试/自检时宿主可加 `-Minimized`（`start "" /min ...`）；`MULTIOPEN_TEST_MINIMIZE=1` 之类的开关由宿主转换为 `-Minimized`。
+* 测试/自检时宿主可加 `-Minimized`（`start "" /min ...`）；`MINDMUX_TEST_MINIMIZE=1` 之类的开关由宿主转换为 `-Minimized`。
 
 ## 3. 参数
 
 | 参数 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `-Action` | string | —（必填） | `doctor` \| `list` \| `prepare` \| `launch` \| `stop` \| `remove`（大小写不敏感） |
-| `-Root` | string | `%LOCALAPPDATA%\MultiOpen\profiles\chatgpt` | 该适配器的 profile 根目录（UI 通常会显式传入） |
+| `-Root` | string | `%LOCALAPPDATA%\MindMux\profiles\chatgpt` | 该适配器的 profile 根目录（UI 通常会显式传入） |
 | `-Name` | string | — | 实例 id，正则 `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`；`prepare/launch/stop/remove` 必填 |
 | `-VerifySeconds` | int | `45` | 仅 `launch`：启动后验证等待秒数，范围 1..600 |
 | `-Minimized` | switch | 关 | 仅 `launch`：`start "" /min "<exe>"`，减少抢焦点 |
@@ -265,7 +265,7 @@ pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1
 | 数据子目录 | `codex-home` / `electron` | 目标两个数据域（fresh 写入 AND 验证用） |
 | 初始配置文件 | `codex-home\config.toml`（不存在才写） | 目标配置（若无需则删） |
 | 启动触发 | `Invoke-CommandInDesktopPackage`（包身份） | Win32 应用可直接 `Start-Process`（去掉 in_package 检查即可） |
-| 默认 `-Root` | `%LOCALAPPDATA%\MultiOpen\profiles\chatgpt` | `%LOCALAPPDATA%\MultiOpen\profiles\<id>` |
+| 默认 `-Root` | `%LOCALAPPDATA%\MindMux\profiles\chatgpt` | `%LOCALAPPDATA%\MindMux\profiles\<id>` |
 
 * `doctor` 沿用同名字段（`packageInstalled/packageVersion/packageFamily/exe/root/rootAscii/inPackageLaunchAvailable/isolationHooksFound/warnings`），无可查项时返回 `null`/`false` 并在 `warnings` 说明，**不得因此阻断**（除 `inPackageLaunchAvailable=false` 这种真实无法启动）。
 * 记住：**不设版本白名单、不因 hooks 探测失败拒绝启动**；只保留防串号的运行校验。
@@ -273,12 +273,12 @@ pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1
 ## 13. 测试（tests\backend_smoke.ps1）
 
 ```
-cd MultiOpen
+cd MindMux
 pwsh -NoProfile -File tests\backend_smoke.ps1              # 默认 -VerifySeconds 50
 pwsh -NoProfile -File tests\backend_smoke.ps1 -VerifySeconds 50
 ```
 
-测试行为：新建唯一纯 ASCII 临时根 `%LOCALAPPDATA%\Temp\cgpt-multi-backend-test-<12hex>`；用隐藏的 child pwsh 逐个调用 launcher
+测试行为：新建唯一纯 ASCII 临时根 `%LOCALAPPDATA%\Temp\mindmux-backend-test-<12hex>`；用隐藏的 child pwsh 逐个调用 launcher
 （每次断言 stdout 恰好一行 JSON + 退出码）；失败时保留临时根（`smoke-report.txt`、各 `launcher.log`）并仅按精确 `--user-data-dir` 停止测试进程；成功时删除临时根。
 
 断言（共 **236** 项）覆盖：
@@ -305,7 +305,7 @@ pwsh -NoProfile -File tests\backend_smoke.ps1 -VerifySeconds 50
 | 第 1 次（归因断言版） | 2026-12-28T19:45:21Z | **236/236 PASS**，exit 0 | 65.3s |
 | 第 2 次（最终，全新 root） | 2026-12-28T19:46:40Z → 19:47:42Z | **236/236 PASS**，exit 0，`SMOKE PASS` | 62.1s |
 
-最终运行（19:46:40Z 起，临时根 `…\Temp\cgpt-multi-backend-test-beb12f97c972`，结束后已删除）关键实测值：
+最终运行（19:46:40Z 起，临时根 `…\Temp\mindmux-backend-test-beb12f97c972`，结束后已删除）关键实测值：
 
 * 默认 ChatGPT 主实例：main PID 集合 `{1972}`，全部检查点前后一致；测试期间 ChatGPT.exe 总数 12（1 main + 11 child）。
 * `launch smoke_a -Minimized -VerifySeconds 50` → `{"ok":true,...,"status":"started","pid":44008,"verified":true}`；
@@ -332,6 +332,6 @@ pwsh -NoProfile -File tests\backend_smoke.ps1 -VerifySeconds 50
 * 依赖未公开环境变量 `CODEX_HOME` / `CODEX_ELECTRON_USER_DATA_PATH`；App 更新若改名，`doctor.isolationHooksFound` 会变 false（信息性），
   launch 仍继续（按产品要求不阻断）——届时超时后会自动 `profile_data_not_isolated` 回滚该 profile 的进程树，不会污染默认数据。
 * 仅支持当前用户已安装的 MSIX 包；非 MSIX 分发方式不支持。
-* 非 ASCII 的 root 被拒（`unsupported_path`）；UI 必须选 ASCII 根（默认 `%LOCALAPPDATA%\MultiOpen\profiles\chatgpt` 满足）。
+* 非 ASCII 的 root 被拒（`unsupported_path`）；UI 必须选 ASCII 根（默认 `%LOCALAPPDATA%\MindMux\profiles\chatgpt` 满足）。
 * 未构造旧版本/假版本拒绝测试（版本门禁已取消）；未测试多用户/管理员/服务会话。
-* `remove` 走回收站：每次回收会在回收站留下 `cgpt-multi-backend-test-*` 条目（产品行为，未自动清空回收站）。
+* `remove` 走回收站：每次回收会在回收站留下 `mindmux-backend-test-*` 条目（产品行为，未自动清空回收站）。

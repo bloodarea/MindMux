@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""多开助手（MultiOpen）—— UI 逻辑层测试。
+"""MindMux—— UI 逻辑层测试。
 
 覆盖：
   * 实例 id 生成/校验、显示名校验、默认名称
@@ -687,18 +687,18 @@ class TestBackendClientInvoke(unittest.TestCase):
 class TestDiscovery(unittest.TestCase):
     def test_root_env_override(self):
         env = {"LOCALAPPDATA": r"C:\Users\Tester\AppData\Local",
-               m.ROOT_ENV: r"D:\ChatGPTMulti\profiles"}
-        self.assertEqual(m.resolve_root(env=env), r"D:\ChatGPTMulti\profiles")
+               m.ROOT_ENV: r"D:\ChatGPTData\profiles"}
+        self.assertEqual(m.resolve_root(env=env), r"D:\ChatGPTData\profiles")
 
     def test_root_default(self):
         env = {"LOCALAPPDATA": r"C:\Users\Tester\AppData\Local"}
         self.assertEqual(m.resolve_root(env=env),
-                         os.path.join(r"C:\Users\Tester\AppData\Local", "MultiOpen", "profiles"))
+                         os.path.join(r"C:\Users\Tester\AppData\Local", "MindMux", "profiles", "chatgpt"))
 
     def test_root_default_without_localappdata(self):
         env = {"USERPROFILE": r"C:\Users\Tester"}
         self.assertEqual(m.resolve_root(env=env),
-                         os.path.join(r"C:\Users\Tester", "AppData", "Local", "MultiOpen", "profiles"))
+                         os.path.join(r"C:\Users\Tester", "AppData", "Local", "MindMux", "profiles", "chatgpt"))
 
     def test_root_relative_becomes_absolute(self):
         env = {m.ROOT_ENV: "relative-root"}
@@ -724,7 +724,7 @@ class TestDiscovery(unittest.TestCase):
         self.assertEqual(m.resolve_backend_path(env=env, frozen=False), r"D:\custom\launcher.ps1")
 
     def test_backend_frozen_uses_exe_dir(self):
-        path = m.resolve_backend_path(env={}, frozen=True, executable=r"C:\Apps\ChatGPT多开助手.exe")
+        path = m.resolve_backend_path(env={}, frozen=True, executable=r"C:\Apps\ChatGPTMindMux.exe")
         self.assertEqual(path, os.path.join(r"C:\Apps", "adapters", "chatgpt", "launcher.ps1"))
 
     def test_backend_source_uses_project_root(self):
@@ -754,7 +754,7 @@ class TestDiscovery(unittest.TestCase):
         self.assertTrue(os.path.isfile(m.resource_path("assets/icon.png")))
 
     def test_app_title_subtitle(self):
-        self.assertEqual(m.APP_TITLE, "多开助手")
+        self.assertEqual(m.APP_TITLE, "MindMux")
         self.assertNotIn("ChatGPT", m.APP_TITLE)
         self.assertNotIn("ChatGPT", m.APP_SUBTITLE)
         for word in ("多应用", "实例", "独立"):
@@ -822,7 +822,7 @@ class TestRollbackHelper(unittest.TestCase):
                 return {"ok": True, "action": "remove", "name": name, "status": "recycled"}
 
         session = types.SimpleNamespace(client=FakeClient(root))
-        app_module.MultiOpenApp._rollback_created(types.SimpleNamespace(), pid, session)
+        app_module.MindMuxApp._rollback_created(types.SimpleNamespace(), pid, session)
         self.assertFalse(os.path.exists(m.meta_path(root, pid)))
         self.assertEqual(removed, [pid])
         shutil.rmtree(root, ignore_errors=True)
@@ -843,13 +843,13 @@ class TestRollbackHelper(unittest.TestCase):
                 raise m.BackendError("profile_not_found", "gone")
 
         session = types.SimpleNamespace(client=FailingClient(root))
-        app_module.MultiOpenApp._rollback_created(types.SimpleNamespace(), pid, session)  # 不应抛出
+        app_module.MindMuxApp._rollback_created(types.SimpleNamespace(), pid, session)  # 不应抛出
         self.assertFalse(os.path.exists(m.meta_path(root, pid)))
         shutil.rmtree(root, ignore_errors=True)
 
     def test_rollback_without_session_is_noop(self):
         import app as app_module
-        app_module.MultiOpenApp._rollback_created(types.SimpleNamespace(), "acc-a1b2c3", None)
+        app_module.MindMuxApp._rollback_created(types.SimpleNamespace(), "acc-a1b2c3", None)
 
 
 def _powershell_available():
@@ -878,9 +878,9 @@ class TestMockBackendIntegration(unittest.TestCase):
             m.ROOT_ENV: self.root,
             m.BACKEND_ENV: self.launcher,
             m.MINIMIZE_ENV: "1",
-            "CHATGPT_MULTI_MOCK_MODE": "ok",
-            "CHATGPT_MULTI_MOCK_STATE": self.state,
-            "CHATGPT_MULTI_MOCK_LOG": self.log,
+            "MINDMUX_MOCK_MODE": "ok",
+            "MINDMUX_MOCK_STATE": self.state,
+            "MINDMUX_MOCK_LOG": self.log,
         })
         self.client = m.BackendClient(env=dict(self.env))
 
@@ -999,7 +999,7 @@ class TestMockBackendIntegration(unittest.TestCase):
 
     def test_backend_json_failure_is_surfaced(self):
         env = dict(self.env)
-        env["CHATGPT_MULTI_MOCK_MODE"] = "launch_isolated_fail"
+        env["MINDMUX_MOCK_MODE"] = "launch_isolated_fail"
         client = m.BackendClient(env=env)
         pid = "acc-abc123"
         client.prepare(pid)
@@ -1021,7 +1021,7 @@ class TestMockBackendIntegration(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "profile_not_found")
 
         env2 = dict(self.env)
-        env2["CHATGPT_MULTI_MOCK_MODE"] = "backend_fail"
+        env2["MINDMUX_MOCK_MODE"] = "backend_fail"
         client2 = m.BackendClient(env=env2)
         with self.assertRaises(m.BackendError) as ctx:
             client2.doctor()
@@ -1182,28 +1182,17 @@ class TestAdapterModel(unittest.TestCase):
         self.assertEqual(adapter.id, "bom")
 
     # -- 路径解析 ----------------------------------------------------------
-    def test_resolve_adapter_root_multiopen_root(self):
-        env = {am.PROFILES_ROOT_ENV: r"D:\MultiOpenData"}
-        self.assertEqual(am.resolve_adapter_root("chatgpt", env), r"D:\MultiOpenData\chatgpt")
-        self.assertEqual(am.resolve_adapter_root("myapp", env), r"D:\MultiOpenData\myapp")
+    def test_resolve_adapter_root_mindmux_root(self):
+        env = {am.PROFILES_ROOT_ENV: r"D:\MindMuxData"}
+        self.assertEqual(am.resolve_adapter_root("chatgpt", env), r"D:\MindMuxData\chatgpt")
+        self.assertEqual(am.resolve_adapter_root("myapp", env), r"D:\MindMuxData\myapp")
 
     def test_resolve_adapter_root_default_localappdata(self):
         env = {"LOCALAPPDATA": r"C:\Users\Tester\AppData\Local"}
         self.assertEqual(am.resolve_adapter_root("chatgpt", env),
-                         os.path.join(r"C:\Users\Tester\AppData\Local", "MultiOpen", "profiles", "chatgpt"))
+                         os.path.join(r"C:\Users\Tester\AppData\Local", "MindMux", "profiles", "chatgpt"))
         self.assertEqual(am.resolve_adapter_root("myapp", env),
-                         os.path.join(r"C:\Users\Tester\AppData\Local", "MultiOpen", "profiles", "myapp"))
-
-    def test_legacy_chatgpt_root_only_for_chatgpt(self):
-        env = {"LOCALAPPDATA": r"C:\Users\Tester\AppData\Local",
-               am.LEGACY_CHATGPT_ROOT_ENV: r"C:\Temp\legacy-root"}
-        self.assertEqual(am.resolve_adapter_root("chatgpt", env), r"C:\Temp\legacy-root")
-        self.assertEqual(am.resolve_adapter_root("myapp", env),
-                         os.path.join(r"C:\Users\Tester\AppData\Local", "MultiOpen", "profiles", "myapp"))
-
-    def test_multiopen_root_beats_legacy(self):
-        env = {am.PROFILES_ROOT_ENV: r"D:\NewRoot", am.LEGACY_CHATGPT_ROOT_ENV: r"C:\Temp\legacy-root"}
-        self.assertEqual(am.resolve_adapter_root("chatgpt", env), r"D:\NewRoot\chatgpt")
+                         os.path.join(r"C:\Users\Tester\AppData\Local", "MindMux", "profiles", "myapp"))
 
     def test_resolve_adapter_root_rejects_empty_id(self):
         with self.assertRaises(ValueError):
@@ -1215,7 +1204,7 @@ class TestAdapterModel(unittest.TestCase):
         self.assertEqual(am.adapters_dir(env={am.ADAPTERS_DIR_ENV: r"E:\my-adapters"}, frozen=False),
                          r"E:\my-adapters")
         self.assertEqual(
-            am.adapters_dir(env={}, frozen=True, executable=r"C:\Apps\多开助手.exe"),
+            am.adapters_dir(env={}, frozen=True, executable=r"C:\Apps\MindMux.exe"),
             os.path.join(r"C:\Apps", "adapters"))
         self.assertEqual(am.adapters_dir(env={}, frozen=False, project_root=r"F:\proj"),
                          os.path.join(r"F:\proj", "adapters"))
@@ -1225,7 +1214,6 @@ class TestAdapterModel(unittest.TestCase):
     def test_minimize_flag(self):
         self.assertFalse(am.minimize_flag({}))
         self.assertTrue(am.minimize_flag({am.MINIMIZE_ENV: "1"}))
-        self.assertTrue(am.minimize_flag({am.LEGACY_MINIMIZE_ENV: "1"}))
         self.assertFalse(am.minimize_flag({am.MINIMIZE_ENV: "0"}))
         self.assertFalse(am.minimize_flag({am.MINIMIZE_ENV: "true"}))
 
@@ -1268,20 +1256,8 @@ class TestAdapterClient(unittest.TestCase):
         c2 = m.BackendClient(adapter=self.adapter, env=env2, pwsh="pwsh.exe")
         self.assertNotIn("-Minimized", c2.build_command("launch", "acc-000001"))
 
-    def test_legacy_root_maps_to_chatgpt_adapter_only(self):
-        legacy_env = {am.LEGACY_CHATGPT_ROOT_ENV: os.path.join(self.tmp, "legacy-root"),
-                      "LOCALAPPDATA": os.path.join(self.tmp, "local")}
-        chatgpt = am.Adapter(id="chatgpt", name="ChatGPT", subtitle="", description="",
-                             backend=self.backend, accent="#0F9D76", item_noun="账号",
-                             order=1, dir=self.adir,
-                             manifest_path=os.path.join(self.adir, "adapter.json"))
-        c3 = m.BackendClient(adapter=chatgpt, env=legacy_env, pwsh="pwsh.exe")
-        self.assertEqual(c3.root, os.path.join(self.tmp, "legacy-root"))
-        c4 = m.BackendClient(adapter=self.adapter, env=legacy_env, pwsh="pwsh.exe")
-        self.assertEqual(c4.root, os.path.join(self.tmp, "local", "MultiOpen", "profiles", "demo"))
-
     def test_adapter_model_scan_powerShell_integration(self):
-        """适配器扫描 + BackendClient(adapter) 走真实 mock 后台：-Root 落在 <MULTIOPEN_ROOT>\\<id>。"""
+        """适配器扫描 + BackendClient(adapter) 走真实 mock 后台：-Root 落在 <MINDMUX_ROOT>\\<id>。"""
         if not _powershell_available():
             self.skipTest("需要 pwsh 或 powershell.exe")
         import ui_selftest
@@ -1300,13 +1276,12 @@ class TestAdapterClient(unittest.TestCase):
         profiles_root = os.path.join(base, "profiles")
         os.makedirs(profiles_root)
         env = dict(os.environ)
-        env.pop(am.LEGACY_CHATGPT_ROOT_ENV, None)
         env[am.ADAPTERS_DIR_ENV] = os.path.join(base, "adapters")
         env[am.PROFILES_ROOT_ENV] = profiles_root
         env[am.MINIMIZE_ENV] = "1"
-        env["CHATGPT_MULTI_MOCK_MODE"] = "ok"
-        env["CHATGPT_MULTI_MOCK_STATE"] = os.path.join(base, "state.json")
-        env["CHATGPT_MULTI_MOCK_LOG"] = os.path.join(base, "log.jsonl")
+        env["MINDMUX_MOCK_MODE"] = "ok"
+        env["MINDMUX_MOCK_STATE"] = os.path.join(base, "state.json")
+        env["MINDMUX_MOCK_LOG"] = os.path.join(base, "log.jsonl")
 
         scan = am.scan_adapters(am.adapters_dir(env=env))
         self.assertEqual([a.id for a in scan["adapters"]], ["mockapp"])
@@ -1323,7 +1298,7 @@ class TestAdapterClient(unittest.TestCase):
         client.prepare(pid)
         r = client.launch(pid)
         self.assertEqual(r["status"], "started")
-        with open(env["CHATGPT_MULTI_MOCK_LOG"], "r", encoding="utf-8-sig") as fh:
+        with open(env["MINDMUX_MOCK_LOG"], "r", encoding="utf-8-sig") as fh:
             calls = [json.loads(line) for line in fh if line.strip()]
         launch = [c for c in calls if c["action"] == "launch"][-1]
         self.assertEqual(launch["root"], expected_root)

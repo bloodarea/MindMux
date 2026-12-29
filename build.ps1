@@ -1,11 +1,11 @@
 #requires -Version 5.1
 <#
-  多开助手（MultiOpen）—— 一键构建脚本（在项目根执行）
+  MindMux —— 一键构建脚本（在项目根执行）
 
     pwsh -NoProfile -ExecutionPolicy Bypass -File build.ps1
 
   分发形态：PyInstaller --onedir（本机安全软件环境会拦截 onefile 的临时自解压，onedir 可直接运行）。
-    dist\多开助手\多开助手.exe + _internal\ + adapters\    ← 完整分发目录
+    dist\MindMux\MindMux.exe + _internal\ + adapters\    ← 完整分发目录
 
   说明：
     * 只打包 src\app.py 及其依赖（标准库 + tkinter）；图标由 Pillow 预先在 src\make_icon.py 生成。
@@ -24,7 +24,7 @@ $ProjectRoot = $PSScriptRoot
 Set-Location -LiteralPath $ProjectRoot
 $env:PYTHONUTF8 = '1'
 
-$AppName = '多开助手'
+$AppName = 'MindMux'
 $Entry = Join-Path $ProjectRoot 'src\app.py'
 $Assets = Join-Path $ProjectRoot 'src\assets'
 $Icon = Join-Path $Assets 'icon.ico'

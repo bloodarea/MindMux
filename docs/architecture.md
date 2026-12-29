@@ -1,7 +1,7 @@
 # 架构与扩展点
 
 ```text
-多开助手.exe（PyInstaller onedir，Tkinter）
+MindMux.exe（PyInstaller onedir，Tkinter）
   ├─ src/app.py             界面、对话框、异步操作、会话缓存、轮询
   ├─ src/ui_model.py        纯逻辑：实例元数据/错误分类/后台客户端
   ├─ src/adapter_model.py   适配器扫描、manifest 校验、每应用数据根
@@ -17,7 +17,7 @@
   ├─ profiles     后台 list 返回的实例 + 本工具 profile.json 的显示名
   └─ flash        当前应用的提示条（各应用缓存互不干扰）
 
-每个实例 profile（默认 %LOCALAPPDATA%\MultiOpen\profiles\<adapter>\<acc-6hex>）
+每个实例 profile（默认 %LOCALAPPDATA%\MindMux\profiles\<adapter>\<acc-6hex>）
   ├─ profile.json  {label, created}         显示元数据，不参与隔离
   ├─ codex-home/   CODEX_HOME（登录/状态）
   ├─ electron/     CODEX_ELECTRON_USER_DATA_PATH + --user-data-dir（缓存/单实例锁）
@@ -28,7 +28,7 @@
 ## 一次“打开”的调用链
 
 1. 用户在主界面点击某实例的打开/显示窗口。
-2. `MultiOpenApp.open_profile` 把动作放到后台线程，调用 `BackendClient(adapter, root).launch(id)`。
+2. `MindMuxApp.open_profile` 把动作放到后台线程，调用 `BackendClient(adapter, root).launch(id)`。
 3. `adapters/<id>/<backend> -Action launch -Root <root> -Name <id> -VerifySeconds 50 [-Minimized]` 启动 PowerShell 7。
 4. ChatGPT 适配器解析当前 `Get-AppxPackage OpenAI.Codex` 的安装路径，重写 `launch.cmd`（4 行、ASCII、CRLF），回读逐字符校验。
 5. 若没有精确匹配的本实例主进程，就通过 `Invoke-CommandInDesktopPackage -PackageFamilyName … -AppId App -Command cmd.exe -Args '/d /c "<launch.cmd>"' -PreventBreakaway` 在包身份内运行 `launch.cmd`。

@@ -1,8 +1,8 @@
-# 多开助手（MultiOpen）
+# MindMux
 
 **一个窗口管理多个应用的多个隔离实例。** 首版内置 ChatGPT（OpenAI Codex 桌面商店版）适配器，其他应用通过 `adapters/` 插件接口接入。
 
-![多开助手主界面](docs/screenshots/main.png)
+![MindMux 主界面](docs/screenshots/main.png)
 
 > 非官方本地工具，不隶属于 OpenAI，也不代表其认可。它不修改应用安装文件，不读取、复制或上传账号 token，不登录任何账号，也不发起网络请求。
 
@@ -10,7 +10,7 @@
 
 ## 现在就能用
 
-- **桌面入口**：`桌面\AI软件\多开助手.lnk`（也可直接运行 [`dist/多开助手/多开助手.exe`](dist/多开助手/多开助手.exe)）。
+- **桌面入口**：`桌面\AI软件\MindMux.lnk`（也可直接运行 [`dist/MindMux/MindMux.exe`](dist/MindMux/MindMux.exe)）。
 - 已预建两个空白实例：**账号 1**、**账号 2**。
 - 在本机交付时，**ChatGPT 主程序的原快捷方式完全不受影响**；你原来的账号继续用原快捷方式打开即可。
 - 打开工具 → 点某个实例的 **打开**（或 **新建账号 → 创建并打开**）→ 弹出的 ChatGPT 窗口就是该实例的独立实例。
@@ -44,7 +44,7 @@ ChatGPT 商店版是一个 Electron/MSIX 应用，内部同时使用两套数据
 默认目录：
 
 ```
-%LOCALAPPDATA%\MultiOpen\profiles\chatgpt\<acc-6位hex>\
+%LOCALAPPDATA%\MindMux\profiles\chatgpt\<acc-6位hex>\
   codex-home\
   electron\
   launch.cmd
@@ -93,17 +93,17 @@ adapters/
 
 | 路径 | 说明 |
 | --- | --- |
-| [`dist/多开助手/多开助手.exe`](dist/多开助手/多开助手.exe) | 最终可执行入口（onedir，同目录必须有 `_internal/`、`adapters/`；构建产物不入 Git） |
+| [`dist/MindMux/MindMux.exe`](dist/MindMux/MindMux.exe) | 最终可执行入口（onedir，同目录必须有 `_internal/`、`adapters/`；构建产物不入 Git） |
 | [`src/app.py`](src/app.py) | 通用多适配器 Tkinter 工作台 |
 | [`src/adapter_model.py`](src/adapter_model.py) | 适配器发现、校验、每应用数据根解析 |
 | [`src/ui_model.py`](src/ui_model.py) | 后台客户端、状态分类、实例元数据、错误映射 |
 | [`adapters/chatgpt/launcher.ps1`](adapters/chatgpt/launcher.ps1) | ChatGPT 适配器后台（PowerShell 7，唯一维护源） |
 | [`adapters/_template/`](adapters/_template/) | 新应用适配器模板与说明 |
-| [`tests/test_ui_model.py`](tests/test_ui_model.py) | 113 项 Python 单元/集成测试 |
+| [`tests/test_ui_model.py`](tests/test_ui_model.py) | 110 项 Python 单元/集成测试 |
 | [`tests/backend_smoke.ps1`](tests/backend_smoke.ps1) | 236 项真实 ChatGPT 双实例动态验收 |
 | [`tests/integration_real_gui.py`](tests/integration_real_gui.py) | 真实界面回调 + 真实后台 + 真实 ChatGPT 的端到端验收 |
 | [`src/ui_selftest.py`](src/ui_selftest.py)、[`src/exe_smoke.py`](src/exe_smoke.py) | 界面全流程自检驱动、冻结 exe 冒烟 |
-| [`build.ps1`](build.ps1) | 一键构建到 `dist/多开助手/` |
+| [`build.ps1`](build.ps1) | 一键构建到 `dist/MindMux/` |
 | [`scripts/install-shortcut.ps1`](scripts/install-shortcut.ps1) | 创建桌面快捷方式 |
 | [`docs/`](docs/) | 契约、验证记录、事故记录、兼容性评估、截图 |
 | [`docs/incident.md`](docs/incident.md) | 测试事故透明记录（见下文） |
@@ -119,7 +119,7 @@ adapters/
 需要 Python 3.13、PyInstaller 6.x、Pillow（仅生成图标时用）；实际运行还需要 PowerShell 7 (`pwsh`)，因为 ChatGPT 适配器使用 `Invoke-CommandInDesktopPackage -PreventBreakaway`。
 
 ```powershell
-cd F:\SourceCodeLibrary\Projects\MultiOpen
+cd F:\SourceCodeLibrary\Projects\MindMux
 pwsh -NoProfile -ExecutionPolicy Bypass -File build.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1 -ShortcutDirectory "C:\Users\Administrator\Desktop\AI软件"
 
@@ -135,15 +135,15 @@ python -X utf8 src\exe_smoke.py --shot docs\screenshots\selftest\20-frozen-exe-o
 
 ### 在其它盘保存 profile（可选）
 
-默认 profile 在 C 盘。如果 C 盘空间紧张，可以在启动工具前设置环境变量 `MULTIOPEN_ROOT` 指向一个**纯 ASCII** 的文件夹：
+默认 profile 在 C 盘。如果 C 盘空间紧张，可以在启动工具前设置环境变量 `MINDMUX_ROOT` 指向一个**纯 ASCII** 的文件夹：
 
 ```powershell
-setx MULTIOPEN_ROOT "F:\MultiOpenData"
+setx MINDMUX_ROOT "F:\MindMuxData"
 ```
 
-之后重新打开工具，ChatGPT 的数据根就是 `F:\MultiOpenData\chatgpt`。已存在的旧 profile 不会自动迁移；若要迁移，请先关闭所有测试/使用中的实例，再自行移动并保持目录结构不变。
+之后重新打开工具，ChatGPT 的数据根就是 `F:\MindMuxData\chatgpt`。已存在的旧 profile 不会自动迁移；若要迁移，请先关闭所有测试/使用中的实例，再自行移动并保持目录结构不变。
 
-> **本机交付时的磁盘状态**：C 盘非常紧张（清理本轮会话自己移入回收站的测试 profile 后约剩 1.3 GB；两个预建实例中“账号 1”约 74 MB）。因此集成时曾出现因 C 盘写满导致 `codex-home` 未完成初始化的情况，后台按设计判为 `profile_data_not_isolated` 并只回滚了该测试实例。长期增加账号前建议先给 C 盘腾空间，或使用上面的 `MULTIOPEN_ROOT` 放到空间充足的盘。
+> **本机交付时的磁盘状态**：C 盘约剩 4.5 GB；两个预建实例中“账号 1”约 74 MB，实例增长和回收站里的测试 profile 都会继续占用 C 盘。集成阶段曾因 C 盘写满导致 `codex-home` 未完成初始化，后台按设计判为 `profile_data_not_isolated` 并只回滚了该测试实例。长期增加账号前建议留意磁盘余量，或使用上面的 `MINDMUX_ROOT` 放到空间充足的盘。
 
 ---
 
@@ -151,10 +151,10 @@ setx MULTIOPEN_ROOT "F:\MultiOpenData"
 
 | 验证 | 结果 |
 | --- | --- |
-| `pytest tests -q` | **113 passed** |
+| `pytest tests -q` | **110 passed** |
 | `tests/backend_smoke.ps1`（真实 ChatGPT，minimized） | **236/236 PASS**，两次连续通过；并行、精确停止、重开同目录持久、回收站删除、负向输入全部通过 |
 | `tests/integration_real_gui.py`（真实 Tk mainloop 回调 + 真实后台） | **PASS**：新建 A/B 并打开 → 两实例同时运行、不同 PID → 关闭 A 后 B 继续运行 → A 重开同目录并保留全部旧文件 → 停止并删除两者；默认实例 PID 集合保持 `[1972]` |
-| 冻结版 `dist/多开助手/多开助手.exe` + 真实适配器 + 真实运行中实例 | **PASS**；真实截图 [`docs/screenshots/main.png`](docs/screenshots/main.png)；退出码、窗口、实例状态记录在 [`docs/verification-frozen.json`](docs/verification-frozen.json) |
+| 冻结版 `dist/MindMux/MindMux.exe` + 真实适配器 + 真实运行中实例 | **PASS**；真实截图 [`docs/screenshots/main.png`](docs/screenshots/main.png)；退出码、窗口、实例状态记录在 [`docs/verification-frozen.json`](docs/verification-frozen.json) |
 
 证据文件：[`docs/verification-integration.json`](docs/verification-integration.json)、[`docs/verification-frozen.json`](docs/verification-frozen.json)、[`docs/verification-ui.md`](docs/verification-ui.md)、[`docs/backend-contract.md`](docs/backend-contract.md)。
 

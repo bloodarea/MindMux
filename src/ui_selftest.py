@@ -46,10 +46,10 @@ MOCK_LAUNCHER_PS1 = r'''param(
 )
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
-$mode = $env:CHATGPT_MULTI_MOCK_MODE
+$mode = $env:MINDMUX_MOCK_MODE
 if ([string]::IsNullOrEmpty($mode)) { $mode = 'ok' }
-$stateFile = $env:CHATGPT_MULTI_MOCK_STATE
-$logFile = $env:CHATGPT_MULTI_MOCK_LOG
+$stateFile = $env:MINDMUX_MOCK_STATE
+$logFile = $env:MINDMUX_MOCK_LOG
 if ([string]::IsNullOrEmpty($stateFile)) { $stateFile = (Join-Path $Root '.mock-state.json') }
 if ([string]::IsNullOrEmpty($logFile)) { $logFile = (Join-Path $Root '.mock-calls.jsonl') }
 
@@ -316,13 +316,13 @@ def setup_environment(base=None):
         "roots": roots,
         "launchers": launchers,
     }
-    for key in ("CHATGPT_MULTI_ROOT", "CHATGPT_MULTI_BACKEND", "CHATGPT_MULTI_TEST_MINIMIZE",
-                "CHATGPT_MULTI_MOCK_STATE", "CHATGPT_MULTI_MOCK_LOG"):
+    for key in ("MINDMUX_CHATGPT_ROOT", "MINDMUX_BACKEND", "MINDMUX_TEST_MINIMIZE",
+                "MINDMUX_MOCK_STATE", "MINDMUX_MOCK_LOG"):
         os.environ.pop(key, None)
     os.environ[adapter_model.ADAPTERS_DIR_ENV] = adapters
     os.environ[adapter_model.PROFILES_ROOT_ENV] = profiles_root
     os.environ[adapter_model.MINIMIZE_ENV] = "1"
-    os.environ["CHATGPT_MULTI_MOCK_MODE"] = "ok"
+    os.environ["MINDMUX_MOCK_MODE"] = "ok"
     for aid in ADAPTER_IDS:
         write_state(env, [], aid)
     return env
@@ -342,7 +342,7 @@ def read_log(env, aid="chatgpt"):
 
 
 def set_mode(mode):
-    os.environ["CHATGPT_MULTI_MOCK_MODE"] = mode
+    os.environ["MINDMUX_MOCK_MODE"] = mode
 
 
 def seed_profiles(env, specs, aid="chatgpt"):
@@ -772,7 +772,7 @@ def scenario_shots(driver, env, args):
                 s = app.session
                 driver.check(s is not None and s.adapter.id == "mockapp", "当前适配器应为 mockapp")
                 driver.check(s.client.root == adapter_root(env, "mockapp"),
-                             "mockapp 的 -Root 应为 <MULTIOPEN_ROOT>\\mockapp：%r" % s.client.root)
+                             "mockapp 的 -Root 应为 <MINDMUX_ROOT>\\mockapp：%r" % s.client.root)
                 driver.check(app.profiles == [], "mockapp 应显示空列表（与 chatgpt 缓存隔离）")
                 driver.check(app._adapter_chips["mockapp"].is_selected()
                              and not app._adapter_chips["chatgpt"].is_selected(),
@@ -1392,7 +1392,7 @@ SCENARIOS = {"shots": scenario_shots, "flow": scenario_flow}
 # ---------------------------------------------------------------------------
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="多开助手 GUI 自检")
+    parser = argparse.ArgumentParser(description="MindMux GUI 自检")
     parser.add_argument("--scenario", choices=sorted(SCENARIOS), default="shots")
     parser.add_argument("--out", default=os.path.join(os.path.dirname(HERE), "docs", "screenshots", "selftest"))
     parser.add_argument("--keep", action="store_true", help="保留临时目录")
@@ -1405,7 +1405,7 @@ def main(argv=None):
     print("SELFTEST_ENV_ADAPTERS:", env["adapters_dir"])
     print("SELFTEST_ENV_PROFILES:", env["profiles_root"])
     root = tk.Tk()
-    application = app_module.MultiOpenApp(root)
+    application = app_module.MindMuxApp(root)
     driver = Driver(application, os.path.abspath(args.out), env)
     print("SELFTEST_CALLED_START")
     root.after(150, lambda: SCENARIOS[args.scenario](driver, env, args))

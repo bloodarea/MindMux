@@ -27,10 +27,10 @@ adapter.json 字段
   pwsh -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass ^
        -File <本目录>\<backend> -Action <action> -Root <该适配器的数据目录> [-Name <id>]
 
-  -Root 由程序按适配器解析：默认 %LOCALAPPDATA%\MultiOpen\profiles\<id>；
-  环境变量 MULTIOPEN_ROOT 存在时为 <MULTIOPEN_ROOT>\<id>。
+  -Root 由程序按适配器解析：默认 %LOCALAPPDATA%\MindMux\profiles\<id>；
+  环境变量 MINDMUX_ROOT 存在时为 <MINDMUX_ROOT>\<id>。
   action: doctor | list | prepare | launch | stop | remove
-  launch 另带 -VerifySeconds 50；测试环境变量 MULTIOPEN_TEST_MINIMIZE=1 时再带 -Minimized。
+  launch 另带 -VerifySeconds 50；测试环境变量 MINDMUX_TEST_MINIMIZE=1 时再带 -Minimized。
 
   * doctor  -> {ok:true, action:'doctor', packageInstalled, packageVersion, root, rootAscii,
                 inPackageLaunchAvailable, isolationHooksFound, warnings:[]}

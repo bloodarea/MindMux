@@ -3,7 +3,7 @@
 backend_smoke.ps1 - dynamic acceptance test for adapters\chatgpt\launcher.ps1 (ChatGPT adapter).
 
 Requires PowerShell 7 (pwsh). Uses a throw-away, purely ASCII test root under
-%LOCALAPPDATA%\Temp\cgpt-multi-backend-test-<guid>.
+%LOCALAPPDATA%\Temp\mindmux-backend-test-<guid>.
 
 What it proves (all against the real OpenAI.Codex MSIX package):
   1. doctor / list / prepare contract and basic argument validation.
@@ -342,7 +342,7 @@ try {
     Check-Critical 'ChatGPT adapter launcher.ps1 exists' ([System.IO.File]::Exists($script:LauncherPath)) $script:LauncherPath
 
     $tag = [guid]::NewGuid().ToString('N').Substring(0, 12)
-    $script:TempRoot = Join-Path $env:LOCALAPPDATA ('Temp\cgpt-multi-backend-test-' + $tag)
+    $script:TempRoot = Join-Path $env:LOCALAPPDATA ('Temp\mindmux-backend-test-' + $tag)
     Check-Critical 'temp root is pure printable ASCII' ($script:TempRoot -notmatch '[^\x20-\x7E]') $script:TempRoot
     Check-Critical 'temp root does not exist yet' (-not (Test-Path -LiteralPath $script:TempRoot)) $script:TempRoot
     Write-Report ('tempRoot=' + $script:TempRoot)
@@ -364,7 +364,7 @@ try {
     Check-CliShape 'doctor(relative root)' $r 1
     if ($null -ne $r.Json) { Check 'doctor(relative root): errorCode=invalid_root' ($r.Json.errorCode -eq 'invalid_root') ('errorCode=' + $r.Json.errorCode) }
 
-    $nonAsciiRoot = Join-Path $env:LOCALAPPDATA 'cgpt-multi-测试-root'
+    $nonAsciiRoot = Join-Path $env:LOCALAPPDATA 'mindmux-测试-root'
     $r = Invoke-Launcher @('-Action', 'doctor', '-Root', $nonAsciiRoot)
     Check-CliShape 'doctor(non-ASCII root)' $r 1
     if ($null -ne $r.Json) { Check 'doctor(non-ASCII root): errorCode=unsupported_path' ($r.Json.errorCode -eq 'unsupported_path') ('errorCode=' + $r.Json.errorCode) }

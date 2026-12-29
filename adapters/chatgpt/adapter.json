@@ -3,7 +3,7 @@
   "id": "chatgpt",
   "name": "ChatGPT",
   "subtitle": "OpenAI Codex 桌面应用",
-  "description": "为 ChatGPT（OpenAI Codex 桌面应用）同时打开多个相互隔离的本地实例。每个实例拥有独立的登录与缓存数据，数据默认保存在本机 %LOCALAPPDATA%\\MultiOpen\\profiles\\chatgpt。",
+  "description": "为 ChatGPT（OpenAI Codex 桌面应用）同时打开多个相互隔离的本地实例。每个实例拥有独立的登录与缓存数据，数据默认保存在本机 %LOCALAPPDATA%\\MindMux\\profiles\\chatgpt。",
   "backend": "launcher.ps1",
   "accent": "#0F9D76",
   "itemNoun": "账号",

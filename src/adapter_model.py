@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""多开助手 —— 应用适配器（adapter）模型。
+"""MindMux —— 应用适配器（adapter）模型。
 
 适配器目录布局（项目根 / exe 同目录）::
 
@@ -34,17 +34,14 @@ ADAPTER_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ADAPTER_MANIFEST_NAME = "adapter.json"
 ADAPTERS_DIR_NAME = "adapters"
 
-ADAPTERS_DIR_ENV = "MULTIOPEN_ADAPTERS_DIR"
-PROFILES_ROOT_ENV = "MULTIOPEN_ROOT"
-LEGACY_CHATGPT_ROOT_ENV = "CHATGPT_MULTI_ROOT"
-MINIMIZE_ENV = "MULTIOPEN_TEST_MINIMIZE"
-LEGACY_MINIMIZE_ENV = "CHATGPT_MULTI_TEST_MINIMIZE"
+ADAPTERS_DIR_ENV = "MINDMUX_ADAPTERS_DIR"
+PROFILES_ROOT_ENV = "MINDMUX_ROOT"
+MINIMIZE_ENV = "MINDMUX_TEST_MINIMIZE"
 
 DEFAULT_ACCENT = "#0F9D76"
 DEFAULT_ITEM_NOUN = "实例"
 DEFAULT_ORDER = 100
-LEGACY_ADAPTER_ID = "chatgpt"
-DEFAULT_PROFILES_DIR_PARTS = ("MultiOpen", "profiles")
+DEFAULT_PROFILES_DIR_PARTS = ("MindMux", "profiles")
 
 _ACCENT_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -221,9 +218,8 @@ def scan_adapters(adapters_dir_path):
 def resolve_adapter_root(adapter_id, env=None):
     """每个适配器的 profile 根目录。
 
-    * MULTIOPEN_ROOT 设置时：<MULTIOPEN_ROOT>\\<adapter.id>
-    * 否则旧 CHATGPT_MULTI_ROOT 仅映射到 chatgpt（其值直接作为 chatgpt 的 root，测试兼容）
-    * 否则 %LOCALAPPDATA%\\MultiOpen\\profiles\\<adapter.id>
+    * MINDMUX_ROOT 设置时：<MINDMUX_ROOT>\\<adapter.id>
+    * 否则 %LOCALAPPDATA%\\MindMux\\profiles\\<adapter.id>
     """
     env = os.environ if env is None else env
     aid = str(adapter_id or "").strip()
@@ -235,13 +231,6 @@ def resolve_adapter_root(adapter_id, env=None):
         if env is os.environ:
             text = os.path.expandvars(text)
         return os.path.abspath(os.path.join(os.path.expanduser(text), aid))
-    if aid == LEGACY_ADAPTER_ID:
-        legacy = env.get(LEGACY_CHATGPT_ROOT_ENV)
-        if legacy is not None and str(legacy).strip():
-            text = str(legacy).strip()
-            if env is os.environ:
-                text = os.path.expandvars(text)
-            return os.path.abspath(os.path.expanduser(text))
     local = env.get("LOCALAPPDATA")
     if not local:
         home = env.get("USERPROFILE") or os.path.expanduser("~")
@@ -250,12 +239,9 @@ def resolve_adapter_root(adapter_id, env=None):
 
 
 def minimize_flag(env=None):
-    """测试环境是否要求后台最小化启动（新变量优先，兼容旧变量）。"""
+    """测试环境是否要求后台最小化启动。"""
     env = os.environ if env is None else env
-    for key in (MINIMIZE_ENV, LEGACY_MINIMIZE_ENV):
-        if str(env.get(key, "") or "").strip() == "1":
-            return True
-    return False
+    return str(env.get(MINIMIZE_ENV, "") or "").strip() == "1"
 
 
 def adapters_summary(count):

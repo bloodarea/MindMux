@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-29 04:27:18",
+  "started_at": "2026-12-29 11:25:30",
   "steps": [
     "doctor/list",
     "create-open-two",
@@ -8,42 +8,42 @@
     "stop-all",
     "delete-all"
   ],
-  "temp_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\multiopen-ui-real-5kiq_ns8",
+  "temp_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mindmux-ui-real-tpndjbp6",
   "baseline_default_main_pids": [
     1972
   ],
   "doctor": {
     "packageVersion": "26.1218.6710.0",
     "packageFamily": "OpenAI.Codex_2p2nqsd0c76g0",
-    "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\multiopen-ui-real-5kiq_ns8\\profiles\\chatgpt",
+    "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mindmux-ui-real-tpndjbp6\\profiles\\chatgpt",
     "isolationHooksFound": true
   },
   "instances": [
     {
-      "id": "acc-fe8c7d",
-      "pid": 48312,
+      "id": "acc-04fc04",
+      "pid": 15128,
       "label": "集成账号 A"
     },
     {
-      "id": "acc-11eeb4",
-      "pid": 31492,
+      "id": "acc-de0bc3",
+      "pid": 32248,
       "label": "集成账号 B"
     }
   ],
   "baseline_unchanged_after_open": true,
   "relaunch_counts": {
     "codex-home": [
-      171,
-      271
+      209,
+      311
     ],
     "electron": [
-      693,
+      734,
       1075
     ]
   },
   "baseline_default_main_pids_after": [
     1972
   ],
-  "finished_at": "2026-12-29 04:28:03",
+  "finished_at": "2026-12-29 11:26:20",
   "result": "PASS"
 }

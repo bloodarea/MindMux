@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成“ChatGPT 多开助手”自有图标（两个重叠对话窗 + 加号）。
+"""生成“ChatGPT MindMux”自有图标（两个重叠对话窗 + 加号）。
 
 仅图标生成脚本使用 Pillow；应用运行时不需要 Pillow。
 用法：python src/make_icon.py

@@ -1,0 +1,264 @@
+=== backend_smoke 2026-12-29T03:30:27.9421345Z ===
+launcher=F:\SourceCodeLibrary\Projects\MindMux\adapters\chatgpt\launcher.ps1
+pwsh=C:\Program Files\PowerShell\7\pwsh.exe verifySeconds=50
+[PASS] ChatGPT adapter launcher.ps1 exists -- F:\SourceCodeLibrary\Projects\MindMux\adapters\chatgpt\launcher.ps1
+[PASS] temp root is pure printable ASCII -- C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531
+[PASS] temp root does not exist yet -- C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531
+tempRoot=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531
+baseline default ChatGPT main PIDs: 1972
+default data dirs (never written by test profiles; default instance keeps writing its own): C:\Users\Administrator\.codex | C:\Users\Administrator\AppData\Roaming\Codex
+[PASS] doctor(relative root): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] doctor(relative root): exit code is 1 -- exit=1
+[PASS] doctor(relative root): stdout parses as JSON object
+[PASS] doctor(relative root): ok is false -- ok=False
+[PASS] doctor(relative root): errorCode=invalid_root -- errorCode=invalid_root
+[PASS] doctor(non-ASCII root): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] doctor(non-ASCII root): exit code is 1 -- exit=1
+[PASS] doctor(non-ASCII root): stdout parses as JSON object
+[PASS] doctor(non-ASCII root): ok is false -- ok=False
+[PASS] doctor(non-ASCII root): errorCode=unsupported_path -- errorCode=unsupported_path
+[PASS] unknown action: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] unknown action: exit code is 1 -- exit=1
+[PASS] unknown action: stdout parses as JSON object
+[PASS] unknown action: ok is false -- ok=False
+[PASS] unknown action: errorCode=invalid_action -- errorCode=invalid_action
+[PASS] prepare(bad name): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] prepare(bad name): exit code is 1 -- exit=1
+[PASS] prepare(bad name): stdout parses as JSON object
+[PASS] prepare(bad name): ok is false -- ok=False
+[PASS] prepare(bad name): errorCode=invalid_name -- errorCode=invalid_name
+[PASS] launch(missing profile): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] launch(missing profile): exit code is 1 -- exit=1
+[PASS] launch(missing profile): stdout parses as JSON object
+[PASS] launch(missing profile): ok is false -- ok=False
+[PASS] launch(missing profile): errorCode=profile_not_found -- errorCode=profile_not_found
+[PASS] negative calls created nothing under temp root -- C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531
+[PASS] doctor: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] doctor: exit code is 0 -- exit=0
+[PASS] doctor: stdout parses as JSON object
+[PASS] doctor: ok is true -- ok=True
+[PASS] doctor: packageInstalled=true
+[PASS] doctor: packageVersion matches currently installed Get-AppxPackage version -- packageVersion=26.1218.6710.0 installed=26.1218.6710.0
+[PASS] doctor: packageFamily=OpenAI.Codex_2p2nqsd0c76g0 -- packageFamily=OpenAI.Codex_2p2nqsd0c76g0
+[PASS] doctor: exe exists -- exe=C:\Program Files\WindowsApps\OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe
+[PASS] doctor: root echoes normalized temp root -- root=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531
+[PASS] doctor: rootAscii=true
+[PASS] doctor: inPackageLaunchAvailable=true
+[PASS] doctor: isolationHooksFound is a boolean (informational only) -- isolationHooksFound=True
+[PASS] doctor: warnings is an array
+[PASS] after doctor: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] after doctor: test-root processes never reference default .codex / Roaming\Codex
+[PASS] list(empty): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] list(empty): exit code is 0 -- exit=0
+[PASS] list(empty): stdout parses as JSON object
+[PASS] list(empty): ok is true -- ok=True
+[PASS] list(empty): profiles is empty array -- count=0
+[PASS] prepare smoke_a: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] prepare smoke_a: exit code is 0 -- exit=0
+[PASS] prepare smoke_a: stdout parses as JSON object
+[PASS] prepare smoke_a: ok is true -- ok=True
+[PASS] prepare smoke_a: name echoed
+[PASS] prepare smoke_b: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] prepare smoke_b: exit code is 0 -- exit=0
+[PASS] prepare smoke_b: stdout parses as JSON object
+[PASS] prepare smoke_b: ok is true -- ok=True
+[PASS] prepare smoke_b: name echoed
+[PASS] prepare: smoke_a\codex-home exists
+[PASS] prepare: smoke_a\electron exists
+[PASS] prepare: smoke_a\codex-home\config.toml has cli_auth_credentials_store = "file"
+[PASS] prepare: smoke_b\codex-home exists
+[PASS] prepare: smoke_b\electron exists
+[PASS] prepare: smoke_b\codex-home\config.toml has cli_auth_credentials_store = "file"
+[PASS] prepare smoke_a (idempotent): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] prepare smoke_a (idempotent): exit code is 0 -- exit=0
+[PASS] prepare smoke_a (idempotent): stdout parses as JSON object
+[PASS] prepare smoke_a (idempotent): ok is true -- ok=True
+[PASS] list(after prepare): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] list(after prepare): exit code is 0 -- exit=0
+[PASS] list(after prepare): stdout parses as JSON object
+[PASS] list(after prepare): ok is true -- ok=True
+[PASS] list(after prepare): 2 profiles -- count=2
+[PASS] list(after prepare): profiles A and B present
+[PASS] list(after prepare): A not running, pid null, loggedIn false
+[PASS] list(after prepare): B not running, pid null, loggedIn false
+[PASS] before launch A: test-root processes never reference default .codex / Roaming\Codex
+[PASS] before launch A: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+launch A start (utc)=2026-12-29T03:30:38.3601553Z
+launch A result: exit=0 lines=1 out={"ok":true,"action":"launch","name":"smoke_a","status":"started","pid":47672,"verified":true}
+[PASS] launch smoke_a: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] launch smoke_a: exit code is 0 -- exit=0
+[PASS] launch smoke_a: stdout parses as JSON object
+[PASS] launch smoke_a: ok is true -- ok=True
+[PASS] launch smoke_a: status=started -- status=started
+[PASS] launch smoke_a: verified=true
+[PASS] launch smoke_a: pid present -- pid=47672
+[PASS] launch smoke_a: pid present
+[PASS] launch smoke_a: launch.cmd exists
+[PASS] launch smoke_a: launch.cmd has exactly 4 lines -- lines=4
+[PASS] launch smoke_a: launch.cmd line 1 is @echo off -- line1=@echo off
+[PASS] launch smoke_a: CODEX_HOME non-empty and points to profile codex-home -- CODEX_HOME=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531\smoke_a\codex-home
+[PASS] launch smoke_a: CODEX_ELECTRON_USER_DATA_PATH non-empty and points to profile electron -- CODEX_ELECTRON_USER_DATA_PATH=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531\smoke_a\electron
+[PASS] launch smoke_a: start line carries quoted --user-data-dir of profile electron
+[PASS] launch smoke_a: start line passes /min (Minimized)
+[PASS] launch smoke_a: launch.cmd contains only printable ASCII/CRLF
+[PASS] launch smoke_a: fresh top-level write in codex-home (>= launch start) -- newest=2026-12-29T03:30:45.0457409Z since=2026-12-29T03:30:38.3601553Z
+[PASS] launch smoke_a: fresh top-level write in electron (>= launch start) -- newest=2026-12-29T03:30:41.8326045Z since=2026-12-29T03:30:38.3601553Z
+[PASS] launch smoke_a: CIM shows main process for exact quoted --user-data-dir -- count=1
+[PASS] launch smoke_a: launcher pid matches CIM main process
+[PASS] launch smoke_a: codex.exe command line points to profile codex-home -- count=1
+[PASS] launch smoke_a: no codex.exe references test root without profile codex-home -- count=0
+[PASS] after launch smoke_a: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] after launch smoke_a: test-root processes never reference default .codex / Roaming\Codex
+after launch smoke_a: test-root process count=10 (ChatGPT.exex9, codex.exex1)
+[PASS] launch smoke_a: config.toml still contains cli_auth_credentials_store = "file"
+[PASS] before launch B: test-root processes never reference default .codex / Roaming\Codex
+before launch B: test-root process count=10 (ChatGPT.exex9, codex.exex1)
+launch B start (utc)=2026-12-29T03:30:48.4922322Z
+launch B result: exit=0 lines=1 out={"ok":true,"action":"launch","name":"smoke_b","status":"started","pid":30716,"verified":true}
+[PASS] launch smoke_b: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] launch smoke_b: exit code is 0 -- exit=0
+[PASS] launch smoke_b: stdout parses as JSON object
+[PASS] launch smoke_b: ok is true -- ok=True
+[PASS] launch smoke_b: status=started -- status=started
+[PASS] launch smoke_b: verified=true
+[PASS] launch smoke_b: pid present -- pid=30716
+[PASS] launch smoke_b: launch.cmd exists
+[PASS] launch smoke_b: launch.cmd has exactly 4 lines -- lines=4
+[PASS] launch smoke_b: launch.cmd line 1 is @echo off -- line1=@echo off
+[PASS] launch smoke_b: CODEX_HOME non-empty and points to profile codex-home -- CODEX_HOME=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531\smoke_b\codex-home
+[PASS] launch smoke_b: CODEX_ELECTRON_USER_DATA_PATH non-empty and points to profile electron -- CODEX_ELECTRON_USER_DATA_PATH=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531\smoke_b\electron
+[PASS] launch smoke_b: start line carries quoted --user-data-dir of profile electron
+[PASS] launch smoke_b: start line passes /min (Minimized)
+[PASS] launch smoke_b: launch.cmd contains only printable ASCII/CRLF
+[PASS] launch smoke_b: fresh top-level write in codex-home (>= launch start) -- newest=2026-12-29T03:30:55.1956795Z since=2026-12-29T03:30:48.4922322Z
+[PASS] launch smoke_b: fresh top-level write in electron (>= launch start) -- newest=2026-12-29T03:30:51.9187838Z since=2026-12-29T03:30:48.4922322Z
+[PASS] both profiles have distinct PIDs -- pidA=47672 pidB=30716
+[PASS] A: CIM main process still present while B runs -- count=1
+[PASS] B: CIM main process present -- count=1
+[PASS] launch smoke_b: codex.exe command line points to profile codex-home -- count=1
+[PASS] list(both running): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] list(both running): exit code is 0 -- exit=0
+[PASS] list(both running): stdout parses as JSON object
+[PASS] list(both running): ok is true -- ok=True
+[PASS] list(both): A running with pidA, loggedIn false -- pid=47672
+[PASS] list(both): B running with pidB, loggedIn false -- pid=30716
+[PASS] after launch B: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] after launch B: test-root processes never reference default .codex / Roaming\Codex
+after launch B: test-root process count=19 (ChatGPT.exex17, codex.exex2)
+[PASS] launch smoke_b: config.toml still contains cli_auth_credentials_store = "file"
+A data before stop: codex-home files=311 electron files=1015
+A codex-home top-level non-empty files: .codex-global-state.json, .codex-global-state.json.bak, config.toml, goals_1.sqlite, goals_1.sqlite-shm, goals_1.sqlite-wal, installation_id, logs_2.sqlite, logs_2.sqlite-shm, logs_2.sqlite-wal, memories_1.sqlite, memories_1.sqlite-shm, memories_1.sqlite-wal, queue_1.sqlite, queue_1.sqlite-shm, queue_1.sqlite-wal, state_5.sqlite, state_5.sqlite-shm, state_5.sqlite-wal
+A electron top-level non-empty files: Last Browser, Last Version, Local State, statsig-state.json, statsig-state.json.bak
+stop A result: exit=0 lines=1 out={"ok":true,"action":"stop","name":"smoke_a","status":"stopped","stopped":11}
+[PASS] stop smoke_a: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] stop smoke_a: exit code is 0 -- exit=0
+[PASS] stop smoke_a: stdout parses as JSON object
+[PASS] stop smoke_a: ok is true -- ok=True
+[PASS] stop smoke_a: status=stopped -- status=stopped
+[PASS] stop smoke_a: stopped >= 1 -- stopped=11
+[PASS] stop A: A main process gone (CIM)
+[PASS] stop A: B still running with same pidB -- B pids=30716
+[PASS] list(after stop A): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] list(after stop A): exit code is 0 -- exit=0
+[PASS] list(after stop A): stdout parses as JSON object
+[PASS] list(after stop A): ok is true -- ok=True
+[PASS] list(after stop A): A not running, pid null
+[PASS] list(after stop A): B still running pidB -- pid=30716
+[PASS] after stop A: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] after stop A: test-root processes never reference default .codex / Roaming\Codex
+after stop A: test-root process count=9 (ChatGPT.exex8, codex.exex1)
+[PASS] stop A: config.toml still contains cli_auth_credentials_store = "file"
+[PASS] stop smoke_a (already stopped): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] stop smoke_a (already stopped): exit code is 0 -- exit=0
+[PASS] stop smoke_a (already stopped): stdout parses as JSON object
+[PASS] stop smoke_a (already stopped): ok is true -- ok=True
+[PASS] stop A again: status=not-running, stopped=0 -- status=not-running stopped=0
+[PASS] remove running smoke_b: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] remove running smoke_b: exit code is 1 -- exit=1
+[PASS] remove running smoke_b: stdout parses as JSON object
+[PASS] remove running smoke_b: ok is false -- ok=False
+[PASS] remove(running): errorCode=profile_running -- errorCode=profile_running
+[PASS] remove(running): B directory still exists
+[PASS] remove(running): B still running
+[PASS] after refused remove: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] before relaunch A: test-root processes never reference default .codex / Roaming\Codex
+before relaunch A: test-root process count=9 (ChatGPT.exex8, codex.exex1)
+relaunch A start (utc)=2026-12-29T03:31:06.0627022Z
+relaunch A result: exit=0 lines=1 out={"ok":true,"action":"launch","name":"smoke_a","status":"started","pid":48964,"verified":true}
+[PASS] relaunch smoke_a: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] relaunch smoke_a: exit code is 0 -- exit=0
+[PASS] relaunch smoke_a: stdout parses as JSON object
+[PASS] relaunch smoke_a: ok is true -- ok=True
+[PASS] relaunch smoke_a: status=started -- status=started
+[PASS] relaunch smoke_a: verified=true
+[PASS] relaunch smoke_a: pid present -- pid=48964
+[PASS] relaunch A: new pid differs from previous pidA -- pidA=47672 pidA2=48964
+[PASS] relaunch smoke_a: launch.cmd exists
+[PASS] relaunch smoke_a: launch.cmd has exactly 4 lines -- lines=4
+[PASS] relaunch smoke_a: launch.cmd line 1 is @echo off -- line1=@echo off
+[PASS] relaunch smoke_a: CODEX_HOME non-empty and points to profile codex-home -- CODEX_HOME=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531\smoke_a\codex-home
+[PASS] relaunch smoke_a: CODEX_ELECTRON_USER_DATA_PATH non-empty and points to profile electron -- CODEX_ELECTRON_USER_DATA_PATH=C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531\smoke_a\electron
+[PASS] relaunch smoke_a: start line carries quoted --user-data-dir of profile electron
+[PASS] relaunch smoke_a: start line passes /min (Minimized)
+[PASS] relaunch smoke_a: launch.cmd contains only printable ASCII/CRLF
+[PASS] relaunch smoke_a: fresh top-level write in codex-home (>= launch start) -- newest=2026-12-29T03:31:14.2595014Z since=2026-12-29T03:31:06.0627022Z
+[PASS] relaunch smoke_a: fresh top-level write in electron (>= launch start) -- newest=2026-12-29T03:31:09.8284947Z since=2026-12-29T03:31:06.0627022Z
+[PASS] relaunch A: main command line still uses the same quoted electron dir
+A data after relaunch: codex-home files=332 electron files=1074
+[PASS] persistence: codex-home recursive file count did not decrease -- before=311 after=332
+[PASS] persistence: electron recursive file count did not decrease -- before=1015 after=1074
+[PASS] persistence: codex-home top-level files present before stop still exist -- before=.codex-global-state.json,.codex-global-state.json.bak,config.toml,goals_1.sqlite,goals_1.sqlite-shm,goals_1.sqlite-wal,installation_id,logs_2.sqlite,logs_2.sqlite-shm,logs_2.sqlite-wal,memories_1.sqlite,memories_1.sqlite-shm,memories_1.sqlite-wal,queue_1.sqlite,queue_1.sqlite-shm,queue_1.sqlite-wal,state_5.sqlite,state_5.sqlite-shm,state_5.sqlite-wal missing=
+[PASS] persistence: electron top-level files present before stop still exist -- before=Last Browser,Last Version,Local State,statsig-state.json,statsig-state.json.bak missing=
+[PASS] persistence: electron\Local State still exists
+[PASS] persistence: codex-home\config.toml still exists and is non-empty
+[PASS] persistence: config.toml still contains cli_auth_credentials_store = "file" after relaunch
+A codex-home config.toml after relaunch: size=512 (the app appends its own sections; the credential-store line must survive)
+[PASS] list(after relaunch A): A running pidA2 -- pid=48964
+[PASS] list(after relaunch A): B still running pidB -- pid=30716
+[PASS] after relaunch A: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] after relaunch A: test-root processes never reference default .codex / Roaming\Codex
+after relaunch A: test-root process count=19 (ChatGPT.exex17, codex.exex2)
+[PASS] stop smoke_a (after relaunch): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] stop smoke_a (after relaunch): exit code is 0 -- exit=0
+[PASS] stop smoke_a (after relaunch): stdout parses as JSON object
+[PASS] stop smoke_a (after relaunch): ok is true -- ok=True
+[PASS] stop A (after relaunch): status=stopped -- status=stopped stopped=11
+[PASS] stop A (after relaunch): B still running
+[PASS] after stop A (after relaunch): default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] prepare smoke_a (existing profile): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] prepare smoke_a (existing profile): exit code is 0 -- exit=0
+[PASS] prepare smoke_a (existing profile): stdout parses as JSON object
+[PASS] prepare smoke_a (existing profile): ok is true -- ok=True
+[PASS] prepare does not overwrite an existing config.toml -- len=512
+[PASS] remove smoke_a: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] remove smoke_a: exit code is 0 -- exit=0
+[PASS] remove smoke_a: stdout parses as JSON object
+[PASS] remove smoke_a: ok is true -- ok=True
+[PASS] remove smoke_a: status=recycled -- status=recycled
+[PASS] remove A: profile directory is gone
+[PASS] stop smoke_b: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] stop smoke_b: exit code is 0 -- exit=0
+[PASS] stop smoke_b: stdout parses as JSON object
+[PASS] stop smoke_b: ok is true -- ok=True
+[PASS] stop smoke_b: status=stopped -- status=stopped stopped=10
+[PASS] stop B: B main process gone (CIM)
+[PASS] after stop B: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] remove smoke_b: stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] remove smoke_b: exit code is 0 -- exit=0
+[PASS] remove smoke_b: stdout parses as JSON object
+[PASS] remove smoke_b: ok is true -- ok=True
+[PASS] remove smoke_b: status=recycled -- status=recycled
+[PASS] remove B: profile directory is gone
+[PASS] list(final): stdout is exactly one non-empty JSON line -- lines=1 stderr=
+[PASS] list(final): exit code is 0 -- exit=0
+[PASS] list(final): stdout parses as JSON object
+[PASS] list(final): ok is true -- ok=True
+[PASS] list(final): no profiles left -- count=0
+[PASS] final: default ChatGPT main PID set unchanged -- baseline=1972 now=1972
+[PASS] final: test-root processes never reference default .codex / Roaming\Codex
+[PASS] final: no non-pwsh process references the test root
+[PASS] final: default main PID set equals baseline -- baseline=1972 now=1972
+
+CHECK SUMMARY: total=236 passed=236 failed=0
+SMOKE PASS
+cleanup: temp root removed=True (C:\Users\Administrator\AppData\Local\Temp\mindmux-backend-test-f30d0aa1b531)
