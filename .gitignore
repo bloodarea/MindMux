@@ -23,6 +23,9 @@ references/
 *.tmp
 docs/integration-debug.log
 
+# Local-only internal documentation; never commit
+/docs/internal/
+
 # Frontend / Tauri build outputs
 node_modules/
 web/dist/
