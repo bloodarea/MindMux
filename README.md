@@ -4,6 +4,10 @@
 
 ![MindMux 主界面](docs/screenshots/main.png)
 
+> 界面层（2026-12-29 起）：**Tauri 2 + React 18 + TypeScript + Vite 7 + Tailwind 3**，设计 token、基础组件、页头/侧栏/卡片与弹窗的样式和交互直接复用 CC Switch（MIT）的前端代码；后台仍是 Python 桥接 + PowerShell 适配器。架构与复用清单见 [`docs/web-frontend.md`](docs/web-frontend.md)。
+>
+> 品牌图标：作者设计的 **MindMux「折叠分面 · Split Prism」彩色渐变版**（窗口/任务栏图标、侧栏品牌标志、favicon）；母版、色板与留档的其它方案见 [`docs/brand/README.md`](docs/brand/README.md)。
+
 > 非官方本地工具，不隶属于 OpenAI，也不代表其认可。它不修改应用安装文件，不读取、复制或上传账号 token，不登录任何账号，也不发起网络请求。
 
 ---
@@ -18,13 +22,15 @@
 
 ### 日常操作
 
-- **打开 / 显示窗口**：启动该实例；已运行时再次点击会尝试唤起现有窗口。
+- **系统默认实例**：列表顶部用一条浅灰提示条显示你平时直接打开的那一个原版 ChatGPT（运行状态 + 「显示窗口 / 打开」）；它**不参与 MindMux 的隔离管理**，不能重命名、关闭或删除，MindMux 也不会改动它的数据目录。
+- **打开 / 显示窗口**：启动该实例；已运行时再次点击会尝试唤起现有窗口。卡片左侧统一用账号 SVG 图标（UserRound），以各自配色的淡色底区分账号；右下角小圆点表示运行状态（绿=运行中，灰=未运行）；凭据状态在标题下方一行浅灰小字里。
 - **打开目录**：打开该实例的本地数据目录。
 - **更多 → 重命名**：只改显示名，不移动数据目录。
 - **更多 → 关闭实例**：结束该实例的进程树（会强制关闭；不是退出整个工具）。
 - **更多 → 删除**：先关闭，再确认。该实例的本地登录、缓存、配置会被移到回收站；服务器上的账号本身不受影响。
 - **＋ 新建账号**：选择“创建并打开”或“仅创建”。每个新实例都从空的独立数据目录开始，不读取、不迁移默认账号数据。
-- **检查环境**：重新检测应用安装情况与启动能力。
+- **设置 → 检查环境**：重新检测应用安装情况与启动能力；完成后右下角会弹出淡入淡出的结果 toast（成功 / 失败）。**设置** 里还保留当前应用的数据目录入口；低频的环境/目录操作都收在这里。
+- **刷新**（侧栏底部）：重新扫描 `adapters/` 并刷新环境与实例列表（原「重新扫描」已合并进来）。
 
 > 徽标“已有本地凭据 / 暂无本地凭据”只是根据本实例 `auth.json` 是否存在来判断，**不等于真实的在线登录状态**；实际登录状态以 ChatGPT 窗口为准。
 
@@ -81,7 +87,7 @@ adapters/
     README.txt
 ```
 
-- 新增一个应用：复制 `adapters/_template/`，改 `adapter.json`，实现同一套后台动作：`doctor / list / prepare / launch / stop / remove`，返回一行 JSON。界面会自动出现新的应用标签，可用“重新扫描”或重启加载。
+- 新增一个应用：复制 `adapters/_template/`，改 `adapter.json`，实现同一套后台动作：`doctor / list / prepare / launch / stop / remove`，返回一行 JSON。界面会自动在侧栏出现新的应用条目，可用“重新扫描”或重启加载。
 - 后台契约、错误码和安全要求见 [`docs/backend-contract.md`](docs/backend-contract.md)，示例模板见 [`adapters/_template/README.txt`](adapters/_template/README.txt)。
 - 当前**只内置 ChatGPT**。本机已评估用户提到的两个应用，结论见 [`docs/compatibility.md`](docs/compatibility.md)：
   - **ZCode 4.2.1**：静态证据显示存在独立数据根环境变量、且登录凭据按凭据文件路径派生根名，具备接入基础；尚未实现/实测适配器，不能算已支持。
@@ -93,19 +99,25 @@ adapters/
 
 | 路径 | 说明 |
 | --- | --- |
-| [`dist/MindMux/MindMux.exe`](dist/MindMux/MindMux.exe) | 最终可执行入口（onedir，同目录必须有 `_internal/`、`adapters/`；构建产物不入 Git） |
-| [`src/app.py`](src/app.py) | 通用多适配器 Tkinter 工作台 |
+| [`dist/MindMux/MindMux.exe`](dist/MindMux/MindMux.exe) | 最终可执行入口（Tauri 外壳；同目录必须有 `bridge/mindmux-bridge.exe`（含 `_internal/`）与 `adapters/`；构建产物不入 Git） |
+| [`web/`](web/) | React 前端（`src/` 组件与页面、`index.css` 设计 token、`vite.config.ts`） |
+| [`src-tauri/`](src-tauri/) | Tauri 2 外壳（Rust：拉起桥接服务 + `api_request` 转发；`tauri.conf.json`、窗口权限、图标） |
+| [`src/web_bridge.py`](src/web_bridge.py) | 本机 HTTP 桥接服务（Flask，复用 `ui_model` / `adapter_model`，供前端经 IPC 调用） |
+| [`src/app.py`](src/app.py) | 旧版 Tkinter 工作台（仅保留给历史测试，不再进入分发包） |
 | [`src/adapter_model.py`](src/adapter_model.py) | 适配器发现、校验、每应用数据根解析 |
 | [`src/ui_model.py`](src/ui_model.py) | 后台客户端、状态分类、实例元数据、错误映射 |
 | [`adapters/chatgpt/launcher.ps1`](adapters/chatgpt/launcher.ps1) | ChatGPT 适配器后台（PowerShell 7，唯一维护源） |
 | [`adapters/_template/`](adapters/_template/) | 新应用适配器模板与说明 |
 | [`tests/test_ui_model.py`](tests/test_ui_model.py) | 110 项 Python 单元/集成测试 |
+| [`tests/test_web_bridge.py`](tests/test_web_bridge.py) | 7 项桥接 API 测试（mock 后台，覆盖新建→打开→重命名→关闭→删除与回滚） |
 | [`tests/backend_smoke.ps1`](tests/backend_smoke.ps1) | 236 项真实 ChatGPT 双实例动态验收 |
-| [`tests/integration_real_gui.py`](tests/integration_real_gui.py) | 真实界面回调 + 真实后台 + 真实 ChatGPT 的端到端验收 |
-| [`src/ui_selftest.py`](src/ui_selftest.py)、[`src/exe_smoke.py`](src/exe_smoke.py) | 界面全流程自检驱动、冻结 exe 冒烟 |
+| [`tests/integration_real_gui.py`](tests/integration_real_gui.py) | 旧 Tk 界面的真实界面回调 + 真实后台端到端验收（历史） |
+| [`src/ui_selftest.py`](src/ui_selftest.py)、[`src/exe_smoke.py`](src/exe_smoke.py) | 旧 Tk 界面全流程自检驱动、冻结 exe 冒烟（历史） |
 | [`build.ps1`](build.ps1) | 一键构建到 `dist/MindMux/` |
 | [`scripts/install-shortcut.ps1`](scripts/install-shortcut.ps1) | 创建桌面快捷方式 |
 | [`docs/`](docs/) | 契约、验证记录、事故记录、兼容性评估、截图 |
+| [`docs/web-frontend.md`](docs/web-frontend.md) | 新前端架构、CC Switch 复用清单、桥接 API、开发与验证 |
+| [`docs/brand/README.md`](docs/brand/README.md) | Split Prism 品牌视觉：彩色渐变版母版、图标资产清单、色板与备用方案（含设计稿） |
 | [`docs/incident.md`](docs/incident.md) | 测试事故透明记录（见下文） |
 
 ### 其他应用：适配器要满足什么
@@ -116,7 +128,7 @@ adapters/
 
 ## 构建 / 测试 / 更新快捷方式
 
-需要 Python 3.13、PyInstaller 6.x、Pillow（仅生成图标时用）；实际运行还需要 PowerShell 7 (`pwsh`)，因为 ChatGPT 适配器使用 `Invoke-CommandInDesktopPackage -PreventBreakaway`。
+构建需要：Node.js 20+（npm）、Rust 1.85+（Tauri 2，MSVC Build Tools）、Python 3.13（Flask、PyInstaller 6.x、Pillow）。运行时需要 PowerShell 7 (`pwsh`)，因为 ChatGPT 适配器使用 `Invoke-CommandInDesktopPackage -PreventBreakaway`；Windows 上的 WebView2 Runtime 由系统提供。
 
 ```powershell
 cd F:\SourceCodeLibrary\Projects\MindMux
@@ -124,12 +136,17 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File build.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1 -ShortcutDirectory "C:\Users\Administrator\Desktop\AI软件"
 
 python -m pytest tests -q
+python -m pytest tests\test_web_bridge.py -q
 pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests\backend_smoke.ps1 -VerifySeconds 50
-python -X utf8 tests\integration_real_gui.py --json docs\verification-integration.json
-python -X utf8 src\exe_smoke.py --shot docs\screenshots\selftest\20-frozen-exe-ondir.png
+
+# 开发模式
+npm install
+npm run dev                 # Tauri dev：Vite + Rust，Rust 用 python 拉起 src\web_bridge.py
+# 或仅在浏览器调前端：python src\web_bridge.py --port 17890 + npm run dev:web
 ```
 
-- 正式分发用 **onedir**：本机环境里 PyInstaller onefile 的最小 hello-world 也会在自解压时报 `Could not create temporary directory!`，onedir 正常。不要单独复制 exe，要连同 `_internal/` 和 `adapters/` 整个文件夹一起移动。
+- `build.ps1` 顺序：`npm run build:web` → PyInstaller 打包桥接 exe（onedir）→ Tauri release 编译 → 组装便携目录。**不要单独复制 exe**，要连同 `bridge/` 和 `adapters/` 整个文件夹一起移动。
+- 本机环境里 PyInstaller onefile 的自解压会被拦截，所以桥接服务也用 onedir；Tauri 的 exe 本身把前端静态资源内嵌在二进制里。
 - 测试会启动最小化的真实 ChatGPT 测试实例，然后精确停止并将测试 profile 移入回收站；测试不会登录账号，也不会操作你的默认 ChatGPT 进程。结束后的测试目录会删除；回收站里会留下由测试名称标识的空壳/profile（可手动清空回收站）。
 - 桌面快捷方式脚本默认创建在桌面根目录，`-ShortcutDirectory` 可指定任意快捷方式目录。
 
@@ -149,14 +166,29 @@ setx MINDMUX_ROOT "F:\MindMuxData"
 
 ## 验证结果（2026-12-29）
 
+### 新前端（Tauri + React）
+
+| 验证 | 结果 |
+| --- | --- |
+| `npm run build:web` | **通过**：`tsc --noEmit` + `vite build`，1824 modules |
+| `pytest tests\test_web_bridge.py -q` | **8 passed**：适配器扫描、doctor（含 hooks 诊断/未安装/后台失败）、新建并打开、仅创建、重命名、打开、关闭、删除、失败回滚、目录校验、默认实例打开 |
+| 真实 `dist\MindMux\MindMux.exe`（Tauri release + 打包桥接） | **通过**：窗口正常渲染真实适配器/实例；最大化（视口 1000×650 → 1920×1032）与关闭按钮经 WebView2 CDP 真实鼠标事件验证；关闭后应用与桥接子进程均退出 |
+| 系统默认实例 + ChatGPT 图标 | `launcher.ps1 -Action list` 在真实环境识别到运行中的默认实例（PID 1972）；界面在侧栏当前应用项与页头显示 OpenAI 图标（卡片改用统一的账号 SVG 图标（淡色底区分账号）），列表顶部显示「系统默认实例」浅灰提示条（运行中 + 显示窗口）；`-Action default` 返回 `{"ok":true,"status":"launched","aumid":"OpenAI.Codex_2p2nqsd0c76g0!App"}` |
+| 浏览器（Vite + mock 后端）交互走查 | 新建/新建并打开/重命名（含空名错误）/侧栏收起展开/切换适配器/空状态/`⋯` 菜单 通过；截图 [`docs/screenshots/main.png`](docs/screenshots/main.png) |
+| **真实 ChatGPT 多开自查**（打包桥接 exe + 真实 launcher） | **PASS**：经 `/api` 创建并同时打开「自查多开 A」「自查多开 B」→ 与默认实例 PID 1972 三者并存（42132 / 53316 / 1972），各自 `--user-data-dir` 指向独立 electron 目录且两套数据目录都有新鲜写入；只关闭 A 时 B 与默认实例继续运行；随后关闭并删除 A/B（移到回收站），最终受管账号仍只有「账号 1/账号 2」、默认实例 PID 不变、无临时目录残留。证据：[`docs/verification-multiopen.json`](docs/verification-multiopen.json) |
+
+详细记录见 [`docs/web-frontend.md`](docs/web-frontend.md)。
+
+### 历史记录（旧 Tkinter 界面阶段，后台逻辑仍然有效）
+
 | 验证 | 结果 |
 | --- | --- |
 | `pytest tests -q` | **110 passed** |
 | `tests/backend_smoke.ps1`（真实 ChatGPT，minimized） | **236/236 PASS**，两次连续通过；并行、精确停止、重开同目录持久、回收站删除、负向输入全部通过 |
 | `tests/integration_real_gui.py`（真实 Tk mainloop 回调 + 真实后台） | **PASS**：新建 A/B 并打开 → 两实例同时运行、不同 PID → 关闭 A 后 B 继续运行 → A 重开同目录并保留全部旧文件 → 停止并删除两者；默认实例 PID 集合保持 `[1972]` |
-| 冻结版 `dist/MindMux/MindMux.exe` + 真实适配器 + 真实运行中实例 | **PASS**；真实截图 [`docs/screenshots/main.png`](docs/screenshots/main.png)；退出码、窗口、实例状态记录在 [`docs/verification-frozen.json`](docs/verification-frozen.json) |
+| 旧冻结版 `MindMux.exe`（PyInstaller + Tkinter） + 真实适配器 + 真实运行中实例 | **PASS**（当时）；退出码、窗口、实例状态记录在 [`docs/verification-frozen.json`](docs/verification-frozen.json)（该界面已被 Tauri 前端取代） |
 
-证据文件：[`docs/verification-integration.json`](docs/verification-integration.json)、[`docs/verification-frozen.json`](docs/verification-frozen.json)、[`docs/verification-ui.md`](docs/verification-ui.md)、[`docs/backend-contract.md`](docs/backend-contract.md)。
+证据文件：[`docs/verification-integration.json`](docs/verification-integration.json)、[`docs/verification-frozen.json`](docs/verification-frozen.json)、[`docs/verification-ui.md`](docs/verification-ui.md)、[`docs/backend-contract.md`](docs/backend-contract.md)、[`docs/verification-multiopen.json`](docs/verification-multiopen.json)。
 
 ### 没有验证到的边界
 
@@ -173,4 +205,12 @@ setx MINDMUX_ROOT "F:\MindMuxData"
 
 ## Credits / License
 
-本项目采用 MIT License（见 [`LICENSE`](LICENSE)）。ChatGPT 适配器的启动思路与安全校验设计参考并改编自 MIT 开源项目 `tandem-chatgpt-desktop`（Copyright (c) 2026 Jiahao Zhang）；完整声明与其它参考项目见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。ChatGPT、OpenAI、Antigravity、ZCode 等名称与商标归各自权利人所有。
+本项目采用 MIT License（见 [`LICENSE`](LICENSE)）。ChatGPT 适配器的启动思路与安全校验设计参考并改编自 MIT 开源项目 `tandem-chatgpt-desktop`（Copyright (c) 2026 Jiahao Zhang）；界面层直接复用了 MIT 开源项目 **CC Switch**（Copyright (c) 2025-2026 Jason Young）的设计 token、基础 UI 组件与页头/侧栏/卡片样式代码；完整声明与其它参考项目见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。ChatGPT、OpenAI、Antigravity、ZCode 等名称与商标归各自权利人所有。
+
+## 版本号规则与自助升级（v1.2.0 起）
+
+- **版本号**：遵循 [`SEMANTIC.md`](SEMANTIC.md)（SemVer 2.0.0）。根目录 [`VERSION`](VERSION) 是唯一真源；`scripts/set-version.ps1 -Version X.Y.Z` 同步 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src/version.py`，`build.ps1` 强制校验一致。
+- **启动器架构**（参考 TermDeck）：`dist\MindMux\MindMux.exe` 是**薄启动器**，界面程序在 `app\MindMuxApp.exe`，桥接在 `bridge\`，适配器在 `adapters\`，安装契约是 `version.json`；升级只替换 `app/`、`bridge/`、`adapters/`、`version.json`，启动器自身与用户数据不动。
+- **发布**：`pwsh -File scripts\package-release.ps1` 生成 `dist\MindMux-<version>-Windows-x64.zip` 与 `dist\SHA256SUMS`；加 `-Publish` 用 `gh release create v<version>` 上传到 `bloodarea/MindMux`（预发布自动 `--prerelease`）。
+- **应用内升级**：`设置 → 检查更新` → 检查 GitHub Releases → 下载 zip + SHA256SUMS → 校验 SHA256 → 安全解压并校验 `version.json` → 「重启并更新」后退出，由 `MindMux.exe` 启动器替换并重启新版本；新版本若 20 秒内未报告目标版本则回滚到 `.prev` 并重启旧版本，错误记录在 `updates\last-error.json`。只支持通过启动器运行的分发版本；用户数据目录 `%LOCALAPPDATA%\MindMux\profiles` 不参与更新。
+- **真实性边界**：HTTPS + SHA256SUMS 只能证明完整性，不能防止发布方或同源资产被篡改；签名（minisign/cosign）与内置公钥尚未实现。完整流程、安全边界与状态字段见 [`docs/update-pipeline.md`](docs/update-pipeline.md)。

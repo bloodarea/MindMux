@@ -1,0 +1,180 @@
+{
+  "startedAt": "2026-12-29T08:58:53+00:00",
+  "bridgeExe": "F:\\SourceCodeLibrary\\Projects\\MindMux\\dist\\MindMux\\bridge\\mindmux-bridge.exe",
+  "profilesRoot": "C:\\Users\\Administrator\\AppData\\Local\\MindMux\\profiles\\chatgpt",
+  "steps": [
+    {
+      "at": "2026-12-29T08:58:54+00:00",
+      "name": "adapters",
+      "data": [
+        "chatgpt"
+      ]
+    },
+    {
+      "at": "2026-12-29T08:58:55+00:00",
+      "name": "baseline",
+      "data": {
+        "managed": [
+          {
+            "name": "acc-8b69f5",
+            "label": "账号 1",
+            "running": false
+          },
+          {
+            "name": "acc-a4b43e",
+            "label": "账号 2",
+            "running": false
+          }
+        ],
+        "default": {
+          "loggedIn": true,
+          "pid": 1972,
+          "running": true
+        },
+        "summary": "2 个实例 · 0 个运行中"
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:14+00:00",
+      "name": "created_launched",
+      "data": {
+        "A": {
+          "pid": "acc-b7c53e",
+          "label": "自查多开 A",
+          "launch": {
+            "name": "acc-b7c53e",
+            "ok": true,
+            "pid": 42132,
+            "status": "started",
+            "verified": true
+          }
+        },
+        "B": {
+          "pid": "acc-d0c0e5",
+          "label": "自查多开 B",
+          "launch": {
+            "name": "acc-d0c0e5",
+            "ok": true,
+            "pid": 53316,
+            "status": "started",
+            "verified": true
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:15+00:00",
+      "name": "list_after_open",
+      "data": {
+        "running": {
+          "acc-b7c53e": {
+            "label": "自查多开 A",
+            "pid": 42132
+          },
+          "acc-d0c0e5": {
+            "label": "自查多开 B",
+            "pid": 53316
+          }
+        },
+        "default": {
+          "loggedIn": true,
+          "pid": 1972,
+          "running": true
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:16+00:00",
+      "name": "processes_while_open",
+      "data": [
+        {
+          "pid": 1972,
+          "managed": false,
+          "cmd": "\"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe\" "
+        },
+        {
+          "pid": 42132,
+          "managed": true,
+          "cmd": "\"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe\"  --user-data-dir=\"C:\\Users\\Administrator\\AppData\\Local\\MindMux\\profiles\\chatgpt\\acc-b7c53e\\electron\""
+        },
+        {
+          "pid": 53316,
+          "managed": true,
+          "cmd": "\"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe\"  --user-data-dir=\"C:\\Users\\Administrator\\AppData\\Local\\MindMux\\profiles\\chatgpt\\acc-d0c0e5\\electron\""
+        }
+      ]
+    },
+    {
+      "at": "2026-12-29T08:59:17+00:00",
+      "name": "isolation_dirs",
+      "data": {
+        "A": "C:\\Users\\Administrator\\AppData\\Local\\MindMux\\profiles\\chatgpt\\acc-b7c53e",
+        "B": "C:\\Users\\Administrator\\AppData\\Local\\MindMux\\profiles\\chatgpt\\acc-d0c0e5",
+        "separateElectronDirs": true
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:22+00:00",
+      "name": "stopped_A_only",
+      "data": {
+        "A_running": false,
+        "B_running": true,
+        "default_pid_alive": true
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:25+00:00",
+      "name": "stopped_B",
+      "data": {
+        "name": "acc-d0c0e5",
+        "ok": true,
+        "status": "stopped",
+        "stopped": true
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:28+00:00",
+      "name": "deleted_A",
+      "data": {
+        "name": "acc-b7c53e",
+        "ok": true,
+        "status": "recycled"
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:31+00:00",
+      "name": "deleted_B",
+      "data": {
+        "name": "acc-d0c0e5",
+        "ok": true,
+        "status": "recycled"
+      }
+    },
+    {
+      "at": "2026-12-29T08:59:31+00:00",
+      "name": "final",
+      "data": {
+        "managed": [
+          {
+            "name": "acc-8b69f5",
+            "label": "账号 1",
+            "running": false
+          },
+          {
+            "name": "acc-a4b43e",
+            "label": "账号 2",
+            "running": false
+          }
+        ],
+        "default": {
+          "loggedIn": true,
+          "pid": 1972,
+          "running": true
+        },
+        "temporaryProfilesCleaned": true
+      }
+    }
+  ],
+  "ok": true,
+  "finishedAt": "2026-12-29T08:59:31+00:00"
+}

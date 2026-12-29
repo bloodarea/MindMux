@@ -1,5 +1,7 @@
 # 架构与扩展点
 
+> **历史文档（2026-12-29 更新）**：下面的 ASCII 图描述的是旧 **Tkinter** 入口；当前分发形态是 `MindMux.exe`（Tauri 2 外壳，内嵌 React 前端）+ `bridge\mindmux-bridge.exe`（Python 桥接）+ `adapters\`，`src/ui_model.py`、`src/adapter_model.py`、`adapters/` 的职责与契约保持不变。新前端架构见 [`web-frontend.md`](web-frontend.md)。
+
 ```text
 MindMux.exe（PyInstaller onedir，Tkinter）
   ├─ src/app.py             界面、对话框、异步操作、会话缓存、轮询

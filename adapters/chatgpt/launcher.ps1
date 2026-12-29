@@ -12,7 +12,10 @@ See docs/backend-contract.md for the full contract and safety boundaries.
 
 Safety:
   * Never reads auth.json contents (only existence + length).
-  * Never touches the user's default ChatGPT instance or data directories.
+  * Never modifies or terminates the user's default ChatGPT instance or data directories.
+    The `default` action only opens/activates the original app via its shell AUMID; `list`
+    reports whether an unmanaged (original) ChatGPT main process is running so the UI can
+    show it read-only side by side with the isolated instances.
   * Only processes whose command line contains the exact quoted
     --user-data-dir="<profile>\electron" and no --type= switch are matched
     and terminated.
@@ -439,8 +442,9 @@ function Invoke-Doctor {
 function Invoke-List {
     $rootPath = Resolve-RootPath $Root
     $rows = New-Object 'System.Collections.Generic.List[object]'
+    $allProcs = @(Get-ChatGptProcesses)
+    $managedElectron = New-Object 'System.Collections.Generic.List[string]'
     if ([System.IO.Directory]::Exists($rootPath)) {
-        $allProcs = Get-ChatGptProcesses
         $names = @([System.IO.Directory]::GetDirectories($rootPath) | ForEach-Object { [System.IO.Path]::GetFileName($_) } | Sort-Object)
         foreach ($n in $names) {
             if ($n -notmatch $script:IdPattern) { continue }
@@ -450,6 +454,7 @@ function Invoke-List {
             if (-not [System.IO.Directory]::Exists($ch)) { continue }
             if (Test-ReparsePoint $ch) { continue }
             $el = [System.IO.Path]::Combine($dir, 'electron')
+            $managedElectron.Add($el)
             $mains = @(Get-ProfileMainProcesses -ElectronDir $el -Processes $allProcs)
             $mainPid = $null
             if ($mains.Count -gt 0) { $mainPid = [int]$mains[0].ProcessId }
@@ -461,7 +466,49 @@ function Invoke-List {
             $rows.Add([ordered]@{ name = $n; running = [bool]($mains.Count -gt 0); pid = $mainPid; loggedIn = [bool]$loggedIn })
         }
     }
-    Complete-Success ([ordered]@{ ok = $true; action = 'list'; root = $rootPath; profiles = [object[]]$rows.ToArray() })
+    # 系统默认实例：命令行里没有 --type= 且不引用任何受管 electron 目录的 ChatGPT 主进程
+    $managedNeedles = @($managedElectron | ForEach-Object { '--user-data-dir="' + $_ + '"' })
+    $defaultCandidates = @()
+    foreach ($p in $allProcs) {
+        $cl = [string]$p.CommandLine
+        if ($cl.IndexOf('--type=', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { continue }
+        $isManaged = $false
+        foreach ($needle in $managedNeedles) {
+            if ($cl.IndexOf($needle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $isManaged = $true; break }
+        }
+        if (-not $isManaged) { $defaultCandidates += $p }
+    }
+    $defaultRunning = $false
+    $defaultPid = $null
+    if ($defaultCandidates.Count -gt 0) {
+        $defaultRunning = $true
+        $pick = @($defaultCandidates | Sort-Object -Property @{ Expression = { if ($_.CreationDate) { $_.CreationDate } else { [System.DateTime]::MaxValue } } }, ProcessId | Select-Object -First 1)[0]
+        $defaultPid = [int]$pick.ProcessId
+    }
+    $defaultLoggedIn = $false
+    try {
+        $defaultAuth = [System.IO.Path]::Combine([Environment]::GetFolderPath('UserProfile'), '.codex', 'auth.json')
+        if ([System.IO.File]::Exists($defaultAuth)) { $defaultLoggedIn = ([System.IO.FileInfo]::new($defaultAuth)).Length -gt 0 }
+    } catch { $defaultLoggedIn = $false }
+    Complete-Success ([ordered]@{
+        ok = $true
+        action = 'list'
+        root = $rootPath
+        profiles = [object[]]$rows.ToArray()
+        default = [ordered]@{ running = [bool]$defaultRunning; pid = $defaultPid; loggedIn = [bool]$defaultLoggedIn }
+    })
+}
+
+function Invoke-Default {
+    $info = Get-CodexPackageInfo
+    if ($null -eq $info) { Complete-Failure 'package_not_installed' 'ChatGPT (OpenAI.Codex) is not installed' }
+    $aumid = [string]$info.Family + '!App'
+    try {
+        Start-Process -FilePath 'explorer.exe' -ArgumentList ('shell:AppsFolder\' + $aumid) -ErrorAction Stop | Out-Null
+    } catch {
+        Complete-Failure 'launch_default_failed' ('failed to open the system default ChatGPT: ' + $_.Exception.Message)
+    }
+    Complete-Success ([ordered]@{ ok = $true; action = 'default'; status = 'launched'; aumid = $aumid })
 }
 
 function Invoke-Prepare {
@@ -655,7 +702,7 @@ function Invoke-Remove {
 
 try {
     $act = ([string]$Action).Trim().ToLowerInvariant()
-    if ($act.Length -eq 0) { Complete-Failure 'invalid_action' 'action is required: doctor|list|prepare|launch|stop|remove' }
+    if ($act.Length -eq 0) { Complete-Failure 'invalid_action' 'action is required: doctor|list|prepare|launch|stop|remove|default' }
     switch ($act) {
         'doctor' { Invoke-Doctor }
         'list' { Invoke-List }
@@ -663,7 +710,8 @@ try {
         'launch' { Invoke-Launch }
         'stop' { Invoke-Stop }
         'remove' { Invoke-Remove }
-        default { Complete-Failure 'invalid_action' ('unknown action: ' + $act + ' (expected doctor|list|prepare|launch|stop|remove)') }
+        'default' { Invoke-Default }
+        default { Complete-Failure 'invalid_action' ('unknown action: ' + $act + ' (expected doctor|list|prepare|launch|stop|remove|default)') }
     }
 } catch {
     Complete-Failure 'internal_error' ([string]$_.Exception.Message)

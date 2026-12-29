@@ -42,7 +42,7 @@ TIMEOUT_LAUNCH = 75.0
 TIMEOUT_DEFAULT = 30.0
 POLL_INTERVAL_MS = 2500
 
-ACTIONS = ("doctor", "list", "prepare", "launch", "stop", "remove")
+ACTIONS = ("doctor", "list", "prepare", "launch", "stop", "remove", "default")
 NAME_ACTIONS = ("prepare", "launch", "stop", "remove")
 
 DEFAULT_ROOT_PARTS = ("MindMux", "profiles")
@@ -466,6 +466,7 @@ ERROR_MESSAGES = {
     ),
     "invalid_name": "实例名称或标识不合法。名称最多 40 个字符，且不能为空。",
     "launch_failed": "启动 ChatGPT 窗口失败。请先运行环境检查，确认应用已正确安装后重试。",
+    "launch_default_failed": "无法打开系统默认的 ChatGPT 窗口。请确认应用已正确安装后重试。",
     "empty": "后台没有返回任何结果。请确认 launcher.ps1 可正常运行后重试。",
     "timeout": "后台响应超时。请稍候重试，或检查是否有安全软件拦截了后台脚本。",
     "backend_not_found": "找不到后台脚本 launcher.ps1。请确认它与本程序位于同一目录，或设置环境变量 MINDMUX_BACKEND。",
@@ -904,3 +905,7 @@ class BackendClient:
 
     def remove(self, name):
         return self.invoke("remove", name)
+
+    def launch_default(self):
+        """打开/唤起系统原版 ChatGPT（不进入隔离目录，也不改动其数据）。"""
+        return self.invoke("default")

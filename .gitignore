@@ -19,5 +19,15 @@ Desktop.ini
 
 # Local scratch / debug
 research/
+references/
 *.tmp
 docs/integration-debug.log
+
+# Frontend / Tauri build outputs
+node_modules/
+web/dist/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/bridge/
+
+launcher/target/

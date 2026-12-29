@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 2026-12-29
+
+- 前端改为 Tauri 2 + React 18 + TypeScript + Vite + Tailwind：设计 token / 基础组件 / 页头侧栏卡片弹窗沿用 CC Switch（MIT），后台仍是 Python 桥接 + 原 launcher.ps1。
+- 界面精简：账号卡片改用统一的账号 SVG 图标（淡色底区分账号）+ 状态点；OpenAI 图标只保留侧栏与页头；系统默认实例改为浅灰提示条；侧栏收拢为「应用列表 / 设置 / 刷新」；检查环境结果有右下角淡入淡出 toast；侧栏展开收起有宽度与文字淡入淡出过渡；宽屏下列表 2 列。
+- 品牌图标换成作者设计的「折叠分面 · Split Prism」彩色渐变版（窗口/任务栏/exe 图标、侧栏 Logo、favicon）。
+- 新增版本号规则（SemVer + `VERSION` 唯一真源）与发布脚本：`MindMux-<version>-Windows-x64.zip`、`SHA256SUMS`、`version.json`；`-Publish` 可直接发布 GitHub Release。
+- 新增应用内自助升级：`MindMux.exe` 为薄启动器，界面程序放在 `app\MindMuxApp.exe`。检测 GitHub Releases → 下载 zip → 校验 SHA256 → 安全解压 → 退出后由启动器替换 `app/`、`bridge/`、`adapters/` 并校验新版本，失败自动回滚并记录 `last-error.json`；用户数据目录不参与更新。
+
 ## 1.1.0 — 2026-12-29
 
 - 品牌更名为 **MindMux**：不再使用中文产品名，也不沿用原工作名；界面标题、程序文件名、桌面快捷方式、项目目录与 README 统一。

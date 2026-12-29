@@ -1,0 +1,25 @@
+[package]
+name = "mindmux-launcher"
+version = "0.1.0"
+description = "MindMux 薄启动器：启动 app/、等待退出、应用 pending 更新并校验/回滚"
+authors = ["MindMux"]
+edition = "2021"
+license = "MIT"
+
+[[bin]]
+name = "MindMux"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+winres = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1

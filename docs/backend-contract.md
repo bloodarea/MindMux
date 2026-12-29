@@ -25,7 +25,7 @@
 
 ```
 pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1 ^
-     -Action <doctor|list|prepare|launch|stop|remove> -Root <dir> [-Name <id>] [-VerifySeconds 45] [-Minimized]
+-Action <doctor|list|prepare|launch|stop|remove|default> -Root <dir> [-Name <id>] [-VerifySeconds 45] [-Minimized]
 ```
 
 * 运行环境：仅需 PowerShell 7 可用函数（实测 pwsh 7.6.6 / Windows）。不需要管理员会话；**无任何网络请求**。
@@ -36,7 +36,7 @@ pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1
 
 | 参数 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `-Action` | string | —（必填） | `doctor` \| `list` \| `prepare` \| `launch` \| `stop` \| `remove`（大小写不敏感） |
+| `-Action` | string | —（必填） | `doctor` \| `list` \| `prepare` \| `launch` \| `stop` \| `remove` \| `default`（大小写不敏感） |
 | `-Root` | string | `%LOCALAPPDATA%\MindMux\profiles\chatgpt` | 该适配器的 profile 根目录（UI 通常会显式传入） |
 | `-Name` | string | — | 实例 id，正则 `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`；`prepare/launch/stop/remove` 必填 |
 | `-VerifySeconds` | int | `45` | 仅 `launch`：启动后验证等待秒数，范围 1..600 |
@@ -97,13 +97,17 @@ pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1
 ### 7.2 list（只读）
 
 ```json
-{"ok":true,"action":"list","root":"C:\\...","profiles":[{"name":"acc-1a2b3c","running":true,"pid":1234,"loggedIn":false}]}
+{"ok":true,"action":"list","root":"C:\\...","profiles":[{"name":"acc-1a2b3c","running":true,"pid":1234,"loggedIn":false}],
+ "default":{"running":true,"pid":1972,"loggedIn":true}}
 ```
 
 * 只扫描 root 下**名字匹配 id 正则、且含 `codex-home` 目录**的目录（reparse point 一律跳过）；按名字排序。
 * `running`：存在主进程 = `ChatGPT.exe` 且命令行含精确带引号的 `--user-data-dir="<profile>\electron"` 且**不含** `--type=`；`pid` 取按 (CreationDate, ProcessId) 排序的第一个，否则 `null`。
 * `loggedIn`：仅检查 `<codex-home>\auth.json` **存在且 Length > 0**；**绝不读取内容**。
 * root 不存在 → `profiles: []`。
+* `default`（2026-12-29 起）：系统默认实例（原版快捷方式启动、命令行里不引用任何受管 `electron` 目录的 ChatGPT 主进程）。
+  `running` / `pid` 来自进程枚举；`loggedIn` 仅检查 `%USERPROFILE%\.codex\auth.json` 存在且 Length > 0（不读内容）。
+  它只是列表里的只读信息，**不参与 prepare/launch/stop/remove，也不写入任何默认目录**。
 
 ### 7.3 prepare（幂等）
 
@@ -192,11 +196,21 @@ pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1
   确认目录消失后返回 `status:'recycled'`，否则 `remove_failed`。
 * profile 不存在 → `profile_not_found`。
 
+### 7.7 default（只读辅助：打开/唤起系统原版 ChatGPT）
+
+```json
+{"ok":true,"action":"default","status":"launched","aumid":"OpenAI.Codex_2p2nqsd0c76g0!App"}
+```
+
+* 用 `explorer.exe shell:AppsFolder\<PackageFamilyName>!App` 打开（未运行时）或唤起（已运行时）**系统原版** ChatGPT。
+* 只作用于默认实例的窗口，不传 isolate 参数、不改写 `launch.cmd`、不触碰 MindMux profile 目录；不会 `stop`/`remove` 默认实例。
+* 未安装包 → `package_not_installed`；触发失败 → `launch_default_failed`。
+
 ## 8. 错误码
 
 | errorCode | 触发条件 |
 |---|---|
-| `invalid_action` | Action 为空或不在 6 个动作内 |
+| `invalid_action` | Action 为空或不在 7 个动作内 |
 | `invalid_name` | Name 为空 / 不匹配 `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` / 解析后越界 |
 | `invalid_root` | 非绝对路径、盘符/共享根、含 `%`、非法字符、冒号越界、首尾空白、已存在文件 |
 | `unsupported_path` | root（或 exe 路径）含非 ASCII（0x20–0x7E 之外）字符 |
@@ -208,6 +222,7 @@ pwsh -NoProfile -NonInteractive -WindowStyle Hidden -File <adapter>\launcher.ps1
 | `in_package_launch_unavailable` | 当前会话没有 `Invoke-CommandInDesktopPackage` |
 | `launch_trigger_failed` | 触发包内 cmd 时抛出异常 |
 | `launch_failed` | 两目录均出现新鲜写入但主进程已消失（不杀进程） |
+| `launch_default_failed` | `default` 动作调用 explorer/AUMID 打开系统默认 ChatGPT 失败 |
 | `profile_data_not_isolated` | VerifySeconds 超时仍未同时满足“主进程存在 + 两目录都有新鲜写入”；已仅终止该 profile 匹配进程树 |
 | `stop_failed` | 终止后仍有该 profile 匹配主进程残留 |
 | `profile_running` | remove 时 profile 仍在运行 |

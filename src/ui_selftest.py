@@ -121,7 +121,7 @@ if ($Action -eq 'list') {
     if ($null -eq $p) { continue }
     $items += @{ name = $p.name; running = [bool]$p.running; pid = $p.pid; loggedIn = [bool]$p.loggedIn }
   }
-  Write-JsonOut @{ ok = $true; action = 'list'; root = $Root; profiles = $items }
+  Write-JsonOut @{ ok = $true; action = 'list'; root = $Root; profiles = $items; default = @{ running = $false; pid = $null; loggedIn = $false } }
   exit 0
 }
 
@@ -192,6 +192,11 @@ if ($Action -eq 'remove') {
   $dir = Join-Path $Root $Name
   if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
   Write-JsonOut @{ ok = $true; action = 'remove'; name = $Name; status = 'recycled' }
+  exit 0
+}
+
+if ($Action -eq 'default') {
+  Write-JsonOut @{ ok = $true; action = 'default'; status = 'launched'; aumid = 'Mock.App!App' }
   exit 0
 }
 

@@ -1,5 +1,7 @@
 # MindMux —— 图形界面 / 适配器 / 打包 验证记录（BUILD-UI）
 
+> **历史文档（2026-12-29 更新）**：本文记录的是旧 **Tkinter** 界面的自检与截图；产品界面现已迁移为 **Tauri 2 + React + TypeScript + Tailwind**（后台仍为 Python 桥接 + launcher.ps1），新前端的架构、测试与验证见 [`web-frontend.md`](web-frontend.md)。文中 Tk 界面截图路径已不再随仓库提供。
+
 日期：2026-12-29　执行者：executor-4（BUILD-UI 工作包）
 
 > **集成迁移说明（最终状态优先）**：项目已迁入 `F:\SourceCodeLibrary\Projects\MindMux`。最终构建只写 `dist\MindMux\`（`MindMux.exe` + `_internal\` + `adapters\`），不再向项目根复制 exe / `_internal`，根 `launcher.ps1` 重复副本已移除，后台唯一维护源是 `adapters\chatgpt\launcher.ps1`；自检截图迁到 `docs\screenshots\selftest\`。下文是 BUILD-UI 工作包的原始记录（保留审计）；其中“未验证”的真实 ChatGPT 后端集成、冻结版真实适配器展示已由队长在迁移后补验，见 `verification-integration.json`、`verification-frozen.json`、`docs\screenshots\main.png` 及 `README.md`。
