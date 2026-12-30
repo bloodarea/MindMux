@@ -4,7 +4,7 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -14,6 +14,10 @@ use serde_json::Value;
 static BRIDGE_PORT: AtomicU16 = AtomicU16::new(0);
 /// 桥接服务子进程，退出时结束它，避免残留。
 static BRIDGE_CHILD: Mutex<Option<Child>> = Mutex::new(None);
+/// 应用正常退出时置位，避免守护线程把桥接服务又拉起来。
+static BRIDGE_STOPPING: AtomicBool = AtomicBool::new(false);
+static BRIDGE_RESTARTS: AtomicU32 = AtomicU32::new(0);
+const BRIDGE_MAX_RESTARTS: u32 = 5;
 
 fn pick_free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
@@ -98,6 +102,68 @@ fn spawn_bridge(port: u16) -> Result<Child, String> {
         .map_err(|error| format!("启动桥接服务失败：{error}"))
 }
 
+/// 启动桥接服务并记录端口/句柄（初始启动与自动重启共用）。
+fn launch_bridge() -> Result<(), String> {
+    let port = pick_free_port();
+    let child = spawn_bridge(port)?;
+    if let Ok(mut guard) = BRIDGE_CHILD.lock() {
+        *guard = Some(child);
+    }
+    BRIDGE_PORT.store(port, Ordering::SeqCst);
+    Ok(())
+}
+
+/// 桥接服务守护线程：监测子进程是否意外退出，按递增等待有限次重启。
+/// 桥接是整个工作台的强依赖，不能等用户点操作才发现它已经没了。
+fn start_supervisor() {
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(500));
+        if BRIDGE_STOPPING.load(Ordering::SeqCst) {
+            return;
+        }
+        let exited = {
+            let mut guard = match BRIDGE_CHILD.lock() {
+                Ok(guard) => guard,
+                Err(_) => return,
+            };
+            match guard.as_mut() {
+                Some(child) => matches!(child.try_wait(), Ok(Some(_))),
+                None => true,
+            }
+        };
+        if !exited {
+            continue;
+        }
+        if let Ok(mut guard) = BRIDGE_CHILD.lock() {
+            *guard = None;
+        }
+        BRIDGE_PORT.store(0, Ordering::SeqCst);
+
+        let mut restarted = false;
+        for attempt in 1..=BRIDGE_MAX_RESTARTS {
+            if BRIDGE_STOPPING.load(Ordering::SeqCst) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(300 * u64::from(attempt)));
+            match launch_bridge() {
+                Ok(()) => {
+                    BRIDGE_RESTARTS.fetch_add(1, Ordering::SeqCst);
+                    restarted = true;
+                    break;
+                }
+                Err(error) => {
+                    eprintln!("[MindMux] 重启桥接服务失败（第 {attempt} 次）：{error}")
+                }
+            }
+        }
+        if !restarted {
+            eprintln!("[MindMux] 桥接服务多次重启失败，后续请求会返回明确错误");
+            // 避免失败时高频重试刷屏，下一轮再试。
+            std::thread::sleep(Duration::from_secs(5));
+        }
+    });
+}
+
 /// 极简本机 HTTP 客户端：只连 127.0.0.1，请求 JSON，读取 JSON 响应。
 fn http_request(port: u16, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     let addr = format!("127.0.0.1:{port}");
@@ -122,7 +188,13 @@ fn http_request(port: u16, method: &str, path: &str, body: Option<Value>) -> Res
         }
     };
 
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(120)));
+    // 任务提交和轮询只等待本地数据库。兼容旧版同步调用的 135s 执行预算。
+    let timeout = if path == "/api/tasks" || path.starts_with("/api/tasks/") {
+        12
+    } else {
+        180
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(timeout)));
     let request = format!(
         "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nAccept: application/json\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body_text}",
         body_text.len(),
@@ -202,16 +274,10 @@ fn main() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![api_request])
         .setup(|_app| {
-            let port = pick_free_port();
-            match spawn_bridge(port) {
-                Ok(child) => {
-                    *BRIDGE_CHILD.lock().unwrap() = Some(child);
-                    BRIDGE_PORT.store(port, Ordering::SeqCst);
-                }
-                Err(error) => {
-                    eprintln!("[MindMux] {error}");
-                }
+            if let Err(error) = launch_bridge() {
+                eprintln!("[MindMux] {error}");
             }
+            start_supervisor();
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -219,6 +285,7 @@ fn main() {
 
     app.run(|_app_handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {
+            BRIDGE_STOPPING.store(true, Ordering::SeqCst);
             stop_bridge();
         }
     });

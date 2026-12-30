@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import hashlib
+import contextlib
 import json
 import os
 import stat
@@ -21,10 +22,12 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from task_store import current_task_id, progress
 from version import DATA_VERSION, PLATFORM, PRODUCT, UPDATE_FEED, VERSION
 
 CHECK_TIMEOUT = 8.0
@@ -223,6 +226,7 @@ def _latest_release(force: bool):
 
 
 def check_update(force: bool = False) -> dict:
+    progress("正在检查可用更新")
     latest, cached = _latest_release(force)
     current = current_version()
     tag = str(latest.get("tag_name") or "").strip()
@@ -266,6 +270,35 @@ def _write_json(name: str, data) -> None:
     os.replace(tmp, target)
 
 
+def _launcher_log(name: str, limit: int):
+    """只读有界尾部。启动器异常退出时，忽略不完整的事件。"""
+    try:
+        with (updates_dir() / name).open("rb") as stream:
+            size = stream.seek(0, os.SEEK_END)
+            stream.seek(max(0, size - limit))
+            lines = stream.read(limit).splitlines()
+    except OSError:
+        return
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if (isinstance(event, dict) and isinstance(event.get("stage"), str)
+                and isinstance(event.get("pid"), int) and isinstance(event.get("time"), (int, float))
+                and 0 <= event["time"] < 1e12):
+            allowed = ("taskId", "transactionId", "version", "stage", "phase", "state", "source")
+            yield {"pid": event["pid"], "time": event["time"],
+                   **{key: event[key] for key in allowed if isinstance(event.get(key), str)}}
+
+
+def launcher_events(task_id: str) -> list[dict]:
+    if not task_id:
+        return []
+    return [event for name in ("launcher-events.previous.jsonl", "launcher-events.jsonl")
+            for event in _launcher_log(name, 512 * 1024) if event.get("taskId") == task_id][-64:]
+
+
 def update_status() -> dict:
     pending = _read_json(_PENDING)
     state = "idle"
@@ -278,6 +311,8 @@ def update_status() -> dict:
     last_error = _read_json(_LAST_ERROR)
     if isinstance(last_error, dict):
         last_error = {
+            "taskId": str(last_error.get("taskId") or ""),
+            "transactionId": str(last_error.get("transactionId") or ""),
             "stage": str(last_error.get("stage") or ""),
             "reason": str(last_error.get("reason") or "")[:500],
             "error": str(last_error.get("error") or "")[:500],
@@ -286,11 +321,17 @@ def update_status() -> dict:
     else:
         last_error = None
     applied = _read_json(_APPLIED)
+    recent = list(_launcher_log("launcher-events.jsonl", 16 * 1024))
     return {
         "ok": True,
         **version_info(),
         "state": state,
         "version": version,
+        "phase": str(pending.get("phase") or "") if isinstance(pending, dict) else "",
+        "transactionId": str(pending.get("transactionId") or "") if isinstance(pending, dict) else "",
+        "taskId": str(pending.get("taskId") or "") if isinstance(pending, dict) else "",
+        "prepareTaskId": str(pending.get("prepareTaskId") or "") if isinstance(pending, dict) else "",
+        "launcher": recent[-1] if recent else None,
         "preparedAt": prepared_at,
         "launcherVersion": os.environ.get("MINDMUX_LAUNCHER_VERSION", ""),
         "lastError": last_error,
@@ -308,6 +349,8 @@ def record_startup_success() -> None:
         return
     try:
         _write_json(_APPLIED, {"version": current, "at": _now(),
+                               "transactionId": str(pending.get("transactionId") or ""),
+                               "taskId": str(pending.get("taskId") or ""),
                                "packageSha256": str(pending.get("packageSha256") or "")})
     except OSError:
         pass
@@ -366,11 +409,59 @@ def safe_extract(zip_path: Path, dest: Path) -> None:
                     out.write(chunk)
 
 
-_busy = {"preparing": False}
-_busy_lock = threading.Lock()
+# 准备 / 应用 / 清理共用同一把可重入锁：Flask 是多线程（threaded=True），
+# 必须让「检查-写入」整体串行，避免并发请求把 pending.json 写成互相矛盾的状态。
+_op = {"preparing": False, "applying": False}
+_op_lock = threading.RLock()
+
+
+def _acquire_cross_process_lock(timeout: float = 5.0) -> int:
+    """获取跨进程更新锁（允许同时开多个 MindMux 实例时只有一个在改更新目录）。"""
+    lock_path = updates_dir() / "update.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.time() + timeout
+    while True:
+        try:
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_RDWR)
+            try:
+                os.write(fd, str(os.getpid()).encode("ascii"))
+            except OSError:
+                pass
+            return fd
+        except FileExistsError:
+            try:
+                if time.time() - lock_path.stat().st_mtime > 1800:  # 30 分钟视为陈旧锁
+                    lock_path.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.time() >= deadline:
+                raise UpdateError("update_busy", "另一个 MindMux 实例正在更新，请稍候")
+            time.sleep(0.1)
+
+
+def _release_cross_process_lock(fd: int) -> None:
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    try:
+        (updates_dir() / "update.lock").unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def _cross_process_lock(timeout: float = 5.0):
+    fd = _acquire_cross_process_lock(timeout)
+    try:
+        yield
+    finally:
+        _release_cross_process_lock(fd)
 
 
 def prepare_update() -> dict:
+    progress("正在获取更新信息")
     latest, _ = _latest_release(False)
     target = str(latest.get("tag_name") or "").strip()
     target = target[1:] if target[:1] in ("v", "V") else target
@@ -382,11 +473,14 @@ def prepare_update() -> dict:
     if not target.replace("-", "").replace(".", "").isalnum():
         raise UpdateError("update_not_available", "发布版本号无法用作本地目录名，已拒绝")
 
-    with _busy_lock:
-        if _busy["preparing"]:
-            raise UpdateError("update_busy", "已有更新正在准备中，请稍候")
-        _busy["preparing"] = True
+    with _op_lock:
+        if _op["preparing"] or _op["applying"]:
+            raise UpdateError("update_busy", "已有更新正在准备或应用，请稍候")
+        _op["preparing"] = True
+    _lock_fd = None
     try:
+        progress("正在等待更新目录解锁")
+        _lock_fd = _acquire_cross_process_lock(timeout=10.0)
         pending = _read_json(_PENDING)
         if isinstance(pending, dict) and (pending.get("apply") or pending.get("version") == target):
             raise UpdateError("update_busy", "已有准备完成的更新，请先应用或重启")
@@ -405,7 +499,9 @@ def prepare_update() -> dict:
             shutil.rmtree(pkg_dir, ignore_errors=True)
             pkg_dir.mkdir(parents=True, exist_ok=True)
             zip_path = pkg_dir / "package.zip"
+            progress("正在下载更新包")
             downloaded = _download(zip_asset.get("browser_download_url"), zip_path, ZIP_LIMIT)
+            progress("正在校验更新包")
             sums = _http(sums_asset.get("browser_download_url"), CHECK_TIMEOUT, CHECKSUMS_LIMIT)
             (pkg_dir / _CHECKSUMS).write_bytes(sums)
             digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
@@ -416,7 +512,9 @@ def prepare_update() -> dict:
             if want != digest:
                 zip_path.unlink(missing_ok=True)
                 raise UpdateError("update_checksum_mismatch", "安装包校验失败（可能下载损坏或被改写），已删除下载文件")
+            progress("正在解压更新包")
             safe_extract(zip_path, staging)
+            progress("正在检查更新组件及版本兼容性")
             manifest = _read_manifest(staging / "version.json")
             launcher_verified = bool(os.environ.get("MINDMUX_LAUNCHER_VERSION", "").strip())
             if manifest["version"] != target:
@@ -431,8 +529,10 @@ def prepare_update() -> dict:
                 if not (staging / required).exists():
                     raise UpdateError("update_manifest_invalid", "更新包缺少必需组件：" + required)
             prepared_at = _now()
+            transaction_id = uuid.uuid4().hex
             _write_json(_PENDING, {
-                "apply": False, "version": target,
+                "apply": False, "phase": "prepared", "version": target,
+                "transactionId": transaction_id, "prepareTaskId": current_task_id() or "",
                 "dataVersion": manifest["dataVersion"],
                 "minLauncherVersion": need,
                 "packageSha256": digest, "preparedAt": prepared_at,
@@ -442,6 +542,7 @@ def prepare_update() -> dict:
                 },
             })
             return {"ok": True, "version": target, "packageSha256": digest,
+                    "transactionId": transaction_id,
                     "packageBytes": downloaded, "dataVersion": manifest["dataVersion"],
                     "minLauncherVersion": need, "launcherVerified": launcher_verified,
                     "preparedAt": prepared_at, "downloadBytes": downloaded}
@@ -454,8 +555,10 @@ def prepare_update() -> dict:
             shutil.rmtree(pkg_dir, ignore_errors=True)
             raise UpdateError("update_prepare_failed", "下载、校验或解压更新包失败，请稍后重试")
     finally:
-        with _busy_lock:
-            _busy["preparing"] = False
+        if _lock_fd is not None:
+            _release_cross_process_lock(_lock_fd)
+        with _op_lock:
+            _op["preparing"] = False
 
 
 def _download(url, target: Path, limit: int) -> int:
@@ -464,6 +567,7 @@ def _download(url, target: Path, limit: int) -> int:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "MindMux/" + current_version()})
         total = 0
+        last_report = time.monotonic()
         with urllib.request.urlopen(req, timeout=60) as resp, open(target, "wb") as out:
             while True:
                 chunk = resp.read(1024 * 1024)
@@ -473,6 +577,10 @@ def _download(url, target: Path, limit: int) -> int:
                 if total > limit:
                     raise UpdateError("update_download_failed", "更新包超过大小上限，已中止下载")
                 out.write(chunk)
+                now = time.monotonic()
+                if now - last_report >= 1:
+                    progress(f"正在下载更新包，已下载 {total / (1024 * 1024):.1f} MiB")
+                    last_report = now
         return total
     except UpdateError:
         raise
@@ -504,30 +612,51 @@ def _read_manifest(path: Path) -> dict:
 
 
 def apply_update() -> dict:
-    pending = _read_json(_PENDING)
-    if not isinstance(pending, dict):
-        raise UpdateError("update_not_prepared", "没有准备好可应用的更新，请先检查更新并下载")
-    if pending.get("apply"):
-        raise UpdateError("update_busy", "更新已经在应用，请等待程序重启")
-    version = str(pending.get("version") or "")
-    staging = Path(str(pending.get("staging") or ""))
-    root = updates_dir()
-    try:
-        staging_res = staging.resolve()
-        root_res = root.resolve()
-        if root_res not in staging_res.parents:
-            raise ValueError("staging outside updates")
-    except Exception:
-        raise UpdateError("update_not_prepared", "更新包位置异常，请重新准备")
-    for required in ("app/MindMuxApp.exe", "bridge/mindmux-bridge.exe", "adapters", "version.json"):
-        if not (staging_res / required).exists():
-            raise UpdateError("update_not_prepared", "更新包已不完整，请重新准备")
-    if not os.environ.get("MINDMUX_LAUNCHER_VERSION", "").strip():
-        raise UpdateError("update_unavailable", "开发模式或直接运行 app\\MindMuxApp.exe 时无法应用更新，请通过 MindMux.exe 启动器运行")
-    pending["apply"] = True
-    _write_json(_PENDING, pending)
-    try:
-        (updates_dir() / _APPLIED).unlink(missing_ok=True)
-    except OSError:
-        pass
-    return {"ok": True, "accepted": True, "version": version, "restarting": True}
+    progress("正在检查待应用的更新")
+    with _op_lock, _cross_process_lock():
+        pending = _read_json(_PENDING)
+        if not isinstance(pending, dict):
+            raise UpdateError("update_not_prepared", "没有准备好可应用的更新，请先检查更新并下载")
+        version = str(pending.get("version") or "")
+        if pending.get("apply"):
+            # 幂等：已经进入应用态。常见于「提交成功但窗口关闭失败」后的重试，
+            # 此时不应再报 update_busy，而是直接让前端重新尝试关闭窗口。
+            # 保留第一次交接的任务 ID，也不能删除新桥接服务刚写入的确认标记。
+            return {"ok": True, "accepted": True, "alreadyApplying": True,
+                    "transactionId": pending.get("transactionId", ""), "taskId": pending.get("taskId", ""),
+                    "version": version, "restarting": True}
+        staging = Path(str(pending.get("staging") or ""))
+        root = updates_dir()
+        try:
+            staging_res = staging.resolve()
+            root_res = root.resolve()
+            if root_res not in staging_res.parents:
+                raise ValueError("staging outside updates")
+        except Exception:
+            raise UpdateError("update_not_prepared", "更新包位置异常，请重新准备")
+        for required in ("app/MindMuxApp.exe", "bridge/mindmux-bridge.exe", "adapters", "version.json"):
+            if not (staging_res / required).exists():
+                raise UpdateError("update_not_prepared", "更新包已不完整，请重新准备")
+        if not os.environ.get("MINDMUX_LAUNCHER_VERSION", "").strip():
+            raise UpdateError("update_unavailable", "开发模式或直接运行 app\\MindMuxApp.exe 时无法应用更新，请通过 MindMux.exe 启动器运行")
+        progress("正在将更新交给启动器")
+        _op["applying"] = True
+        pending["apply"] = True
+        pending["taskId"] = current_task_id() or ""
+        pending["phase"] = "applying"
+        pending["transactionId"] = str(pending.get("transactionId") or uuid.uuid4().hex)
+        pending["appliedAt"] = _now()
+        # 发布 apply=true 前清理旧标记，避免另一个启动器已经读到新事务并写回确认。
+        try:
+            (updates_dir() / _APPLIED).unlink(missing_ok=True)
+        except OSError:
+            pass
+        try:
+            _write_json(_PENDING, pending)
+        except OSError:
+            _op["applying"] = False
+            raise UpdateError("update_prepare_failed", "写入更新状态失败，请检查磁盘空间后重试")
+        # 应用态一旦写入就交给启动器；随后进程会被关闭。保持 applying=True 直到进程结束，
+        # 避免准备流程在切换窗口期插入新的下载。
+        return {"ok": True, "accepted": True, "version": version, "restarting": True,
+                "transactionId": pending["transactionId"], "taskId": pending["taskId"]}

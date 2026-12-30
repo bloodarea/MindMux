@@ -49,6 +49,7 @@ import {
 } from "@/components/dialogs";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { UpdateDialog } from "@/components/UpdateDialog";
+import { TaskHistory } from "@/components/TaskHistory";
 
 const PILL_STYLE: Record<PillLevel, { box: string; dot: string }> = {
   pending: { box: "bg-subtle text-fg-2", dot: "bg-fg-3" },
@@ -210,6 +211,7 @@ export default function App() {
   const [nameDialog, setNameDialog] = useState<NameDialogState | null>(null);
   const [nameInitial, setNameInitial] = useState("");
   const [nameError, setNameError] = useState("");
+  const [dialogStage, setDialogStage] = useState("");
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [message, setMessage] = useState<MessageState | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -363,8 +365,9 @@ export default function App() {
     if (!activeId || !activeAdapter || hasBusy("create")) return;
     const appNoun = activeAdapter.itemNoun || "账号";
     setNameError("");
+    setDialogStage("");
     await withBusy("create", async () => {
-      const result = await createProfile(activeId, label, launch);
+      const result = await createProfile(activeId, label, launch, undefined, setDialogStage);
       if (result.ok) {
         setNameDialog(null);
         invalidateProfiles();
@@ -427,10 +430,11 @@ export default function App() {
 
   const handleConfirm = async () => {
     if (!confirmState || !activeId) return;
+    setDialogStage("");
     const { kind, pid, label } = confirmState;
     if (kind === "stop") {
       await withBusy(`stop:${pid}`, async () => {
-        const result = await stopProfile(activeId, pid);
+        const result = await stopProfile(activeId, pid, setDialogStage);
         if (result.ok) {
           toast.success(
             result.status === "stopped"
@@ -448,7 +452,7 @@ export default function App() {
       });
     } else {
       await withBusy(`remove:${pid}`, async () => {
-        const result = await removeProfile(activeId, pid);
+        const result = await removeProfile(activeId, pid, setDialogStage);
         if (result.ok) {
           toast.success(`已将「${label}」移到回收站。`);
         } else {
@@ -648,6 +652,7 @@ export default function App() {
             subtitle={activeAdapter ? noun : "应用适配器"}
             actions={
               <>
+                <TaskHistory />
                 {doctorView && (
                   <span
                     className={cn(
@@ -728,11 +733,22 @@ export default function App() {
           }}
           onCheckDoctor={() => void handleCheckDoctor()}
           onOpenRootDir={() => void handleOpenRootDir()}
-          onCheckUpdate={() => setUpdateOpen(true)}
+          onCheckUpdate={() => {
+            setSettingsOpen(false);
+            setUpdateOpen(true);
+          }}
         />
       )}
 
-      {updateOpen && <UpdateDialog open onClose={() => setUpdateOpen(false)} />}
+      {updateOpen && (
+        <UpdateDialog
+          open
+          onClose={() => {
+            setUpdateOpen(false);
+            setSettingsOpen(true);
+          }}
+        />
+      )}
 
       {nameDialog && (
         <NameDialog
@@ -749,6 +765,7 @@ export default function App() {
           primaryText={isRenaming ? "保存" : "创建并打开"}
           secondaryText={isRenaming ? undefined : "仅创建"}
           busy={nameBusy}
+          stage={hasBusy("create") ? dialogStage : undefined}
           error={nameError}
           onPrimary={(label) => {
             if (nameDialog?.kind === "rename") {
@@ -779,6 +796,7 @@ export default function App() {
           confirmText={confirmState.kind === "stop" ? "关闭实例" : "移到回收站"}
           variant="destructive"
           pending={confirmPending}
+          stage={confirmPending ? dialogStage : undefined}
           onConfirm={() => void handleConfirm()}
           onCancel={() => setConfirmState(null)}
         />

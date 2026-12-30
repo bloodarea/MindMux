@@ -17,7 +17,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -29,6 +29,9 @@ use serde::{Deserialize, Serialize};
 const LAUNCHER_VERSION: &str = "0.1.0";
 
 const PARTS: [&str; 4] = ["app", "bridge", "adapters", "version.json"];
+
+/// 更新事务日志：记录正在进行到哪一步，供断电/强杀后下次启动恢复。
+const JOURNAL: &str = "update-journal.json";
 
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -43,17 +46,44 @@ struct Pending {
     staging: String,
     #[serde(default)]
     package_sha256: String,
+    #[serde(default)]
+    transaction_id: String,
+    #[serde(default)]
+    task_id: String,
 }
 
-#[derive(Debug, Serialize)]
-struct AppliedRecord<'a> {
-    version: &'a str,
-    at: String,
+#[derive(Debug, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct Journal {
+    /// backing_up | installing | verifying | committed
+    #[serde(default)]
+    phase: String,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    transaction_id: String,
+    #[serde(default)]
+    task_id: String,
+    #[serde(default)]
+    backed_up: Vec<String>,
+}
+
+impl From<&Pending> for Journal {
+    fn from(pending: &Pending) -> Self {
+        Self {
+            version: pending.version.clone(),
+            transaction_id: pending.transaction_id.clone(),
+            task_id: pending.task_id.clone(),
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LastError {
+    task_id: String,
+    transaction_id: String,
     stage: &'static str,
     reason: String,
     error: String,
@@ -79,6 +109,76 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
     let text = serde_json::to_string_pretty(value).map_err(io::Error::other)?;
     fs::write(&tmp, text)?;
     fs::rename(&tmp, path)
+}
+
+fn journal_path(updates: &Path) -> PathBuf {
+    updates.join(JOURNAL)
+}
+
+fn read_journal(updates: &Path) -> Option<Journal> {
+    read_json(&journal_path(updates))
+}
+
+// 启动器进程共用一把系统锁，防止另一个启动器将活跃事务误判成中断并回滚。
+fn launcher_lock(updates: &Path) -> io::Result<fs::File> {
+    let mut options = fs::File::options();
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(0);
+    }
+    options
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(updates.join("launcher.lock"))
+}
+
+// 事务日志在提交后会删除。另存有限的阶段记录，供新桥接服务按 taskId 查询。
+fn log_event(updates: &Path, journal: &Journal, phase: &str, stage: &str) -> io::Result<()> {
+    let path = updates.join("launcher-events.jsonl");
+    let state = match phase {
+        "validating" | "backing_up" | "installing" | "verifying" => "running",
+        "committed" => "succeeded",
+        _ => "failed",
+    };
+    let event = serde_json::json!({
+        "source": "launcher",
+        "state": state,
+        "taskId": journal.task_id,
+        "transactionId": journal.transaction_id,
+        "version": journal.version,
+        "pid": std::process::id(),
+        "time": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64(),
+        "phase": phase,
+        "stage": stage,
+    });
+    let line = format!("{event}\n");
+    if path.metadata().map_or(0, |m| m.len()) + line.len() as u64 > 512 * 1024 {
+        fs::rename(&path, updates.join("launcher-events.previous.jsonl"))?;
+    }
+    fs::File::options()
+        .append(true)
+        .create(true)
+        .open(path)?
+        .write_all(line.as_bytes())
+}
+
+fn write_journal(updates: &Path, journal: &Journal) {
+    let _ = write_json(&journal_path(updates), journal);
+    let stage = match journal.phase.as_str() {
+        "backing_up" if journal.backed_up.is_empty() => "正在备份原版本",
+        "installing" => "正在安装更新组件",
+        "verifying" => "正在验证新版本启动状态",
+        "committed" => "更新已完成",
+        _ => return,
+    };
+    let _ = log_event(updates, journal, &journal.phase, stage);
+}
+
+fn clear_journal(updates: &Path) {
+    let _ = fs::remove_file(journal_path(updates));
 }
 
 fn fail(message: &str) -> ! {
@@ -120,7 +220,9 @@ fn start_app(root: &Path) -> io::Result<Child> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW，避免控制台窗口
     }
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     cmd.spawn()
 }
 
@@ -156,28 +258,59 @@ fn copy_part(src: &Path, dst: &Path) -> io::Result<()> {
     }
 }
 
-/// 上次替换被强行打断（断电/任务管理器）时：如果 app、bridge、adapters 任一缺失且有 .prev，整体回滚。
+/// 上次替换被强行打断（断电/任务管理器/崩溃）时恢复。
+///
+/// 判定依据不再只看 app 是否存在，而是三选一：
+///   * 存在未到 committed 的事务日志（正在备份/安装/校验）；
+///   * 主程序缺失；
+///   * 有 .prev 备份且任一组件缺失（旧版本没有日志时的兜底）。
+///
+/// 满足任一条件即按 .prev 整体回滚，避免出现「app 在、bridge/adapters 缺一半」的半套安装。
 fn heal_interrupted(root: &Path, updates: &Path) {
-    let app_missing = !root.join("app").join("MindMuxApp.exe").is_file();
-    if app_missing && root.join("app.prev").exists() {
-        for part in PARTS {
-            let current = root.join(part);
-            let prev = root.join(format!("{part}.prev"));
-            if prev.exists() {
-                let _ = remove_path(&current);
-                let _ = fs::rename(&prev, &current);
-            }
+    let journal = read_journal(updates);
+    let incomplete = journal
+        .as_ref()
+        .map(|j| !j.version.is_empty() && j.phase != "committed")
+        .unwrap_or(false);
+    let app_missing = !app_path(root).is_file();
+    let prev_exists = PARTS
+        .iter()
+        .any(|part| root.join(format!("{part}.prev")).exists());
+    let parts_missing = PARTS.iter().any(|part| !root.join(part).exists());
+
+    if !(incomplete || app_missing || (prev_exists && parts_missing)) {
+        return;
+    }
+
+    let trace = journal.unwrap_or_else(|| {
+        Journal::from(&read_json::<Pending>(&updates.join("pending.json")).unwrap_or_default())
+    });
+    match rollback(root) {
+        Ok(()) => {
+            let _ = log_event(updates, &trace, "healed", "上次更新被中断，已恢复到原版本");
+            clear_journal(updates);
+            let _ = fs::remove_file(updates.join("pending.json"));
+            let _ = write_json(
+                &updates.join("last-error.json"),
+                &LastError {
+                    task_id: trace.task_id,
+                    transaction_id: trace.transaction_id,
+                    stage: "heal",
+                    reason: "上次更新被中断，已恢复到原版本".into(),
+                    error: String::new(),
+                    time: now_iso(),
+                },
+            );
         }
-        let _ = fs::remove_file(updates.join("pending.json"));
-        let _ = write_json(
-            &updates.join("last-error.json"),
-            &LastError {
-                stage: "heal",
-                reason: "上次更新被中断，已恢复到原版本".into(),
-                error: String::new(),
-                time: now_iso(),
-            },
-        );
+        Err(message) => {
+            // 回滚失败：保留 .prev 与事务日志，下次启动继续尝试，绝不清掉唯一的可用备份。
+            record_error(
+                updates,
+                &trace,
+                "heal",
+                &format!("上次更新被中断且自动恢复失败：{message}"),
+            );
+        }
     }
 }
 
@@ -203,9 +336,18 @@ fn validate_staging(root: &Path, updates: &Path, pending: &Pending) -> Result<Pa
     }
     let manifest: serde_json::Value = read_json(&staging.join("version.json"))
         .ok_or_else(|| "更新包缺少可解析的 version.json".to_string())?;
-    let product = manifest.get("product").and_then(|v| v.as_str()).unwrap_or("");
-    let version = manifest.get("version").and_then(|v| v.as_str()).unwrap_or("");
-    let platform = manifest.get("platform").and_then(|v| v.as_str()).unwrap_or("");
+    let product = manifest
+        .get("product")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let version = manifest
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let platform = manifest
+        .get("platform")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     if product != "MindMux" || platform != "windows-x64" || version != pending.version {
         return Err("更新包的 product/platform/version 与本机或待更新版本不一致".into());
     }
@@ -271,10 +413,23 @@ fn version_greater(left: &str, right: &str) -> bool {
     }
 }
 
-fn record_error(updates: &Path, stage: &'static str, error: &str) {
+fn record_error(updates: &Path, journal: &Journal, stage: &'static str, error: &str) {
+    let message = match stage {
+        "validate" => "更新包验证失败",
+        "backup" => "备份失败，已恢复原版本",
+        "replace" => "安装失败，已恢复原版本",
+        "start" => "新版本启动失败，已恢复原版本",
+        "verify" => "新版本验证失败，已恢复原版本",
+        "rollback" => "更新失败，回滚未完成",
+        "heal" => "自动恢复失败",
+        _ => "更新失败",
+    };
+    let _ = log_event(updates, journal, stage, message);
     let _ = write_json(
         &updates.join("last-error.json"),
         &LastError {
+            task_id: journal.task_id.clone(),
+            transaction_id: journal.transaction_id.clone(),
             stage,
             reason: String::new(),
             error: error.to_string(),
@@ -294,26 +449,55 @@ fn apply_pending(root: &Path, updates: &Path) -> Result<Option<Child>, String> {
     if !pending.apply {
         return Ok(None);
     }
+    let mut journal = Journal::from(&pending);
+    let _ = log_event(updates, &journal, "validating", "正在验证待安装的更新包");
     let staging = match validate_pending(root, updates, &pending) {
         Ok(s) => s,
         Err(message) => {
-            record_error(updates, "validate", &message);
+            record_error(updates, &journal, "validate", &message);
             let _ = fs::remove_file(&pending_path);
             let child = start_app(root).map_err(|e| e.to_string())?;
             return Ok(Some(child));
         }
     };
 
-    // 1) 备份现有组件
+    // 1) 备份现有组件：先落事务日志，再逐项备份；任一步失败立即按已备份项恢复。
+    journal.phase = "backing_up".into();
+    write_journal(updates, &journal);
     for part in PARTS {
         let current = root.join(part);
         let prev = root.join(format!("{part}.prev"));
         let _ = remove_path(&prev);
         if current.exists() {
-            fs::rename(&current, &prev).map_err(|e| format!("备份 {part} 失败：{e}"))?;
+            if let Err(error) = fs::rename(&current, &prev) {
+                let message = format!("备份 {part} 失败：{error}");
+                return match rollback(root) {
+                    Ok(()) => {
+                        clear_journal(updates);
+                        record_error(updates, &journal, "backup", &message);
+                        let _ = fs::remove_file(&pending_path);
+                        let child = start_app(root).map_err(|e| e.to_string())?;
+                        Ok(Some(child))
+                    }
+                    Err(rb) => {
+                        record_error(
+                            updates,
+                            &journal,
+                            "rollback",
+                            &format!("{message}；回滚也失败：{rb}"),
+                        );
+                        Err(format!("{message}；回滚失败：{rb}"))
+                    }
+                };
+            }
+            journal.backed_up.push(part.to_string());
+            write_journal(updates, &journal);
         }
     }
+
     // 2) 复制新组件
+    journal.phase = "installing".into();
+    write_journal(updates, &journal);
     let copy_result: Result<(), String> = (|| {
         for part in PARTS {
             copy_part(&staging.join(part), &root.join(part))
@@ -323,39 +507,67 @@ fn apply_pending(root: &Path, updates: &Path) -> Result<Option<Child>, String> {
     })();
 
     if let Err(message) = copy_result {
-        let _ = rollback(root);
-        record_error(updates, "replace", &message);
-        let _ = fs::remove_file(&pending_path);
-        let child = start_app(root).map_err(|e| e.to_string())?;
-        return Ok(Some(child));
+        return match rollback(root) {
+            Ok(()) => {
+                clear_journal(updates);
+                record_error(updates, &journal, "replace", &message);
+                let _ = fs::remove_file(&pending_path);
+                let child = start_app(root).map_err(|e| e.to_string())?;
+                Ok(Some(child))
+            }
+            Err(rb) => {
+                record_error(
+                    updates,
+                    &journal,
+                    "rollback",
+                    &format!("{message}；回滚也失败：{rb}"),
+                );
+                Err(format!("{message}；回滚失败：{rb}"))
+            }
+        };
     }
 
-    // 3) 启动新版本并等待新桥接服务写 applied.json（最长 20 秒）
+    // 3) 启动新版本并等待新桥接服务写 applied.json（最长 20 秒）。
+    //    先清旧标记再启动，避免新进程写得太快、标记又被我们删掉（时序竞争）。
+    let applied_path = updates.join("applied.json");
+    let _ = fs::remove_file(&applied_path);
+    journal.phase = "verifying".into();
+    write_journal(updates, &journal);
+
     let mut child = match start_app(root) {
         Ok(c) => c,
         Err(e) => {
-            let _ = rollback(root);
-            record_error(updates, "start", &format!("启动新版本失败：{e}"));
-            let _ = fs::remove_file(&pending_path);
-            let old = start_app(root).map_err(|er| er.to_string())?;
-            return Ok(Some(old));
+            let message = format!("启动新版本失败：{e}");
+            return match rollback(root) {
+                Ok(()) => {
+                    clear_journal(updates);
+                    record_error(updates, &journal, "start", &message);
+                    let _ = fs::remove_file(&pending_path);
+                    let old = start_app(root).map_err(|er| er.to_string())?;
+                    Ok(Some(old))
+                }
+                Err(rb) => {
+                    record_error(
+                        updates,
+                        &journal,
+                        "rollback",
+                        &format!("{message}；回滚也失败：{rb}"),
+                    );
+                    Err(format!("{message}；回滚失败：{rb}"))
+                }
+            };
         }
     };
-    let applied_path = updates.join("applied.json");
-    let _ = fs::remove_file(&applied_path);
     let deadline = Instant::now() + Duration::from_secs(20);
     let mut verified = false;
+    let mut verify_error = String::from("新版本未在时限内报告目标版本，已回滚");
     while Instant::now() < deadline {
         if let Some(exited) = child.try_wait().ok().flatten() {
-            record_error(
-                updates,
-                "verify",
-                &format!("新版本启动后提前退出（退出码 {:?}）", exited.code()),
-            );
+            verify_error = format!("新版本启动后提前退出（退出码 {:?}），已回滚", exited.code());
             break;
         }
         if let Some(applied) = read_json::<serde_json::Value>(&applied_path) {
-            if applied.get("version").and_then(|v| v.as_str()) == Some(pending.version.as_str()) {
+            if matches_applied(&pending, &applied) {
                 verified = true;
                 break;
             }
@@ -364,37 +576,77 @@ fn apply_pending(root: &Path, updates: &Path) -> Result<Option<Child>, String> {
     }
 
     if verified {
+        journal.phase = "committed".into();
+        write_journal(updates, &journal);
+        clear_journal(updates);
         let _ = fs::remove_file(&pending_path);
         let _ = fs::remove_file(&applied_path);
         let _ = fs::remove_file(updates.join("last-error.json"));
+        // 已确认新版本可用，清理备份目录，避免占用空间与后续误判。
+        for part in PARTS {
+            let _ = remove_path(&root.join(format!("{part}.prev")));
+        }
         return Ok(Some(child));
     }
 
     // 4) 校验失败：结束新进程并回滚
     let _ = child.kill();
     let _ = child.wait();
-    if let Err(message) = rollback(root) {
-        record_error(updates, "rollback", &message);
-        let _ = fs::remove_file(&pending_path);
-        return Err(message);
+    match rollback(root) {
+        Ok(()) => {
+            clear_journal(updates);
+            record_error(updates, &journal, "verify", &verify_error);
+            let _ = fs::remove_file(&pending_path);
+            let _ = fs::remove_file(&applied_path);
+            let old = start_app(root).map_err(|e| e.to_string())?;
+            Ok(Some(old))
+        }
+        Err(message) => {
+            record_error(updates, &journal, "rollback", &message);
+            // 保留 .prev 与事务日志：下次启动由 heal_interrupted 继续恢复。
+            Err(message)
+        }
     }
-    record_error(updates, "verify", "新版本未在时限内报告目标版本，已回滚");
-    let _ = fs::remove_file(&pending_path);
-    let _ = fs::remove_file(&applied_path);
-    let old = start_app(root).map_err(|e| e.to_string())?;
-    Ok(Some(old))
 }
 
+fn matches_applied(pending: &Pending, applied: &serde_json::Value) -> bool {
+    // 旧桥接服务只回传版本及包摘要。新任务必须与原交接和事务完全匹配。
+    let field = |name: &str| {
+        applied
+            .get(name)
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+    };
+    field("version") == pending.version
+        && (pending.package_sha256.is_empty() || field("packageSha256") == pending.package_sha256)
+        && (pending.task_id.is_empty()
+            || (field("taskId") == pending.task_id
+                && field("transactionId") == pending.transaction_id))
+}
+
+/// 从 .prev 恢复。只处理确实有 .prev 的组件，绝不删除尚无备份的现有组件，
+/// 因此部分备份后失败调用它也不会把还在的旧组件删掉。返回每个失败项。
 fn rollback(root: &Path) -> Result<(), String> {
+    let mut errors: Vec<String> = Vec::new();
     for part in PARTS {
         let current = root.join(part);
         let prev = root.join(format!("{part}.prev"));
-        let _ = remove_path(&current);
-        if prev.exists() {
-            fs::rename(&prev, &current).map_err(|e| format!("回滚 {part} 失败：{e}"))?;
+        if !prev.exists() {
+            continue;
+        }
+        if let Err(e) = remove_path(&current) {
+            errors.push(format!("清理不完整的新 {part} 失败：{e}"));
+            continue;
+        }
+        if let Err(e) = fs::rename(&prev, &current) {
+            errors.push(format!("恢复 {part} 失败：{e}"));
         }
     }
-    Ok(())
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("；"))
+    }
 }
 
 fn main() {
@@ -410,7 +662,11 @@ fn main() {
         None => fail("无法定位更新目录（LOCALAPPDATA 未设置）"),
     };
     let _ = fs::create_dir_all(&updates);
-    heal_interrupted(&root, &updates);
+    {
+        let _lock =
+            launcher_lock(&updates).unwrap_or_else(|e| fail(&format!("无法锁定更新目录：{e}")));
+        heal_interrupted(&root, &updates);
+    }
 
     let mut child = match start_app(&root) {
         Ok(c) => c,
@@ -421,15 +677,77 @@ fn main() {
             Ok(status) => status.code().unwrap_or(1),
             Err(_) => 1,
         };
+        let _lock =
+            launcher_lock(&updates).unwrap_or_else(|e| fail(&format!("无法锁定更新目录：{e}")));
         match apply_pending(&root, &updates) {
             Ok(Some(next)) => {
                 child = next;
             }
             Ok(None) => std::process::exit(code),
-            Err(message) => {
-                record_error(&updates, "fatal", &message);
-                fail(&message);
-            }
+            Err(message) => fail(&message),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verify_requires_matching_handoff_and_supports_legacy_updates() {
+        let mut pending = Pending {
+            version: "2.0.0".into(),
+            task_id: "apply".into(),
+            transaction_id: "tx".into(),
+            package_sha256: "digest".into(),
+            ..Pending::default()
+        };
+        let mut applied = serde_json::json!({"version":"2.0.0", "packageSha256":"digest"});
+        assert!(!matches_applied(&pending, &applied));
+        applied["taskId"] = "apply".into();
+        applied["transactionId"] = "stale".into();
+        assert!(!matches_applied(&pending, &applied));
+        applied["transactionId"] = "tx".into();
+        assert!(matches_applied(&pending, &applied));
+        pending.task_id.clear();
+        let legacy = serde_json::json!({"version":"2.0.0", "packageSha256":"digest"});
+        assert!(matches_applied(&pending, &legacy));
+    }
+
+    #[test]
+    fn interrupted_install_keeps_trace_after_recovery() {
+        let root = std::env::temp_dir().join(format!("mindmux-trace-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let updates = root.join("updates");
+        fs::create_dir(&updates).unwrap();
+        let lock = launcher_lock(&updates).unwrap();
+        #[cfg(target_os = "windows")]
+        assert!(launcher_lock(&updates).is_err());
+        let pending: Pending = serde_json::from_value(serde_json::json!({
+            "taskId":"apply", "transactionId":"tx", "version":"2.0.0"
+        }))
+        .unwrap();
+        let mut journal = Journal::from(&pending);
+        journal.phase = "installing".into();
+        let path = updates.join("launcher-events.jsonl");
+        fs::write(&path, vec![b' '; 512 * 1024]).unwrap();
+        write_journal(&updates, &journal);
+        assert!(updates.join("launcher-events.previous.jsonl").is_file());
+        heal_interrupted(&root, &updates);
+        assert!(read_journal(&updates).is_none());
+        let error = read_json::<serde_json::Value>(&updates.join("last-error.json")).unwrap();
+        assert_eq!(error["taskId"], "apply");
+        assert_eq!(error["transactionId"], "tx");
+        let log = fs::read_to_string(updates.join("launcher-events.jsonl")).unwrap();
+        let events: Vec<serde_json::Value> = log
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(events[0]["phase"], "installing");
+        assert_eq!(events[1]["phase"], "healed");
+        assert_eq!(events[1]["taskId"], "apply");
+        assert_eq!(events[1]["state"], "failed");
+        drop(lock);
+        fs::remove_dir_all(root).unwrap();
     }
 }

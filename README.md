@@ -78,6 +78,7 @@ The interface is currently Chinese only.
 - [Web frontend architecture and CC Switch reuse](docs/web-frontend.md)
 - [Adapter backend contract](docs/backend-contract.md)
 - [Update pipeline and release process](docs/update-pipeline.md)
+- [Local tasks and logs](docs/tasks.md)
 - [Compatibility assessment for other apps](docs/compatibility.md)
 - [Versioning rules (SemVer)](SEMANTIC.md)
 
@@ -89,7 +90,7 @@ The interface is currently Chinese only.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1
-pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Publish -NotesFile docs\release-notes\v1.2.0.md
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Publish -NotesFile docs\release-notes\v1.3.0.md
 ```
 
 In the app, **Settings → Check for updates** queries GitHub Releases, downloads and verifies the package, and asks the launcher to replace the components on exit. An update never touches account data under `%LOCALAPPDATA%\MindMux\profiles`.

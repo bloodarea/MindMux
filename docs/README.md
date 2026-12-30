@@ -17,6 +17,7 @@
 | [`backend-contract.md`](backend-contract.md) | 适配器后台契约：动作、返回结构、错误码与安全要求 |
 | [`web-frontend.md`](web-frontend.md) | Tauri + React 前端架构、CC Switch 复用清单、桥接 API、开发与验证 |
 | [`update-pipeline.md`](update-pipeline.md) | 组件目录、`version.json` 安装契约、`pending.json` / `applied.json` 状态文件 |
+| [`tasks.md`](tasks.md) | 本地异步任务协议、任务记录、跨进程日志与保留策略 |
 
 ## 验证与记录
 
@@ -33,6 +34,7 @@
 | --- | --- |
 | [`brand/README.md`](brand/README.md) | Split Prism 品牌视觉、图标资产清单与色板 |
 | [`release-notes/v1.2.0.md`](release-notes/v1.2.0.md) | 1.2.0 发布说明（中英双语） |
+| [`release-notes/v1.3.0.md`](release-notes/v1.3.0.md) | 1.3.0 发布说明（中英双语） |
 | [`assets/readme-banner.png`](assets/readme-banner.png) | README 顶部横幅 |
 
 说明：本目录只收录面向外部的资料；维护者本地的研发过程记录位于 `docs/internal/`，已被 `.gitignore` 忽略，不随仓库发布。

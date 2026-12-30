@@ -20,6 +20,7 @@ interface ConfirmDialogProps {
   cancelText?: string;
   variant?: "destructive" | "info";
   pending?: boolean;
+  stage?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -33,6 +34,7 @@ export function ConfirmDialog({
   cancelText,
   variant = "destructive",
   pending = false,
+  stage,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -55,6 +57,7 @@ export function ConfirmDialog({
           <DialogDescription className="whitespace-pre-line text-sm leading-relaxed">
             {message}
           </DialogDescription>
+          {stage && <p role="status" className="text-caption text-fg-2">{stage}</p>}
         </DialogHeader>
         <DialogFooter className="flex gap-2 border-t-0 bg-transparent pt-2 sm:justify-end">
           <Button variant="outline" onClick={onCancel} disabled={pending}>
@@ -127,6 +130,7 @@ interface NameDialogProps {
   /** 提供时显示第二个按钮（新建账号的「仅创建」），主按钮为「创建并打开」 */
   secondaryText?: string;
   busy?: boolean;
+  stage?: string;
   /** 服务端返回的错误（新建失败、重命名失败等） */
   error?: string;
   maxLength?: number;
@@ -144,6 +148,7 @@ export function NameDialog({
   primaryText,
   secondaryText,
   busy = false,
+  stage,
   error,
   maxLength = 40,
   onPrimary,
@@ -237,6 +242,7 @@ export function NameDialog({
               }
             }}
           />
+          {stage && <p role="status" className="mt-2 text-caption text-fg-2">{stage}</p>}
           {shownError ? (
             <p className="mt-2 whitespace-pre-line text-caption text-danger-text">
               {shownError}

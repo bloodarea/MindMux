@@ -47,6 +47,9 @@ $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }
 
 $script:ActionValue = [string]$Action
+$script:TaskId = $env:MINDMUX_TASK_ID
+# Keep the correlation ID local to the adapter, out of launched applications.
+Remove-Item Env:MINDMUX_TASK_ID -ErrorAction SilentlyContinue
 $script:PackageName = 'OpenAI.Codex'
 $script:AppId = 'App'
 $script:Minimized = [bool]$Minimized
@@ -59,6 +62,9 @@ $script:IdPattern = '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'
 
 function Write-JsonLine {
     param([Parameter(Mandatory = $true)]$Payload)
+    if ($script:TaskId -match '^[a-zA-Z0-9_-]{1,128}$') {
+        $Payload['adapterPid'] = $PID
+    }
     $json = ([pscustomobject]$Payload) | ConvertTo-Json -Compress -Depth 8
     [Console]::Out.WriteLine($json)
     [Console]::Out.Flush()
@@ -137,6 +143,9 @@ function Write-LauncherLog {
         $safe = ([string]$Message) -replace '[\r\n]+', ' '
         $safe = $safe -replace '[^\x20-\x7E]', '?'
         if ($safe.Length -gt 400) { $safe = $safe.Substring(0, 400) }
+        if ($script:TaskId -match '^[a-zA-Z0-9_-]{1,128}$') {
+            $safe = "taskId=$script:TaskId pid=$PID $safe"
+        }
         $line = [System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ') + ' ' + $safe
         [System.IO.File]::AppendAllText($logPath, $line + "`r`n", [System.Text.Encoding]::ASCII)
     } catch { }

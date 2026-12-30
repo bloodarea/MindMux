@@ -78,6 +78,7 @@ python -m pytest tests -q
 - [前端架构与 CC Switch 复用清单](docs/web-frontend.md)
 - [适配器后台契约](docs/backend-contract.md)
 - [升级管线与发布流程](docs/update-pipeline.md)
+- [本地任务与日志](docs/tasks.md)
 - [其它应用的兼容性评估](docs/compatibility.md)
 - [版本号规则（SemVer）](SEMANTIC.md)
 
@@ -89,7 +90,7 @@ python -m pytest tests -q
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1
-pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Publish -NotesFile docs\release-notes\v1.2.0.md
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package-release.ps1 -Publish -NotesFile docs\release-notes\v1.3.0.md
 ```
 
 应用内入口是**设置 → 检查更新**：查询 GitHub Releases、下载并校验更新包，然后在退出时交给启动器替换组件。更新不会改动 `%LOCALAPPDATA%\MindMux\profiles` 下的账号数据。

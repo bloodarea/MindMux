@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 import adapter_model
+import task_store
 
 # ---------------------------------------------------------------------------
 # 常量
@@ -849,6 +850,9 @@ class BackendClient:
         }
         if self.env is not None:
             kwargs["env"] = dict(self.env)
+        task_id = task_store.current_task_id()
+        if task_id:
+            kwargs['env'] = dict(self._env, MINDMUX_TASK_ID=task_id)
         try:
             proc = subprocess.run(cmd, **kwargs)
         except subprocess.TimeoutExpired:
@@ -865,6 +869,11 @@ class BackendClient:
         out = _decode_bytes(getattr(proc, "stdout", ""))
         err = _decode_bytes(getattr(proc, "stderr", ""))
         payload, perr = parse_backend_output(out)
+        if task_id and isinstance(payload, dict):
+            adapter_pid = payload.pop('adapterPid', None)
+            if type(adapter_pid) is int and 0 < adapter_pid <= 0xFFFFFFFF:
+                status = '完成' if payload.get('ok') is True else '失败'
+                task_store.progress(f'适配器 {action} {status}', pid=adapter_pid, source='adapter')
         if payload is not None and payload.get("ok") is True:
             return payload
         if payload is not None and payload.get("ok") is False:

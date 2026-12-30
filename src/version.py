@@ -4,7 +4,7 @@
 发布时由 scripts/set-version.ps1 同步；scripts/package-release.ps1 会强制校验。
 """
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 PRODUCT = "MindMux"
 PLATFORM = "windows-x64"
 DATA_VERSION = 1

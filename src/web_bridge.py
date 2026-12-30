@@ -15,9 +15,16 @@ Tauri 外壳启动本服务（开发时直接跑本脚本；分发时跑 PyInsta
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
+from pathlib import Path
+import re
 import sys
+import threading
+import time
 import traceback
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -26,9 +33,55 @@ if HERE not in sys.path:
 import adapter_model  # noqa: E402
 import ui_model as model  # noqa: E402
 import updater  # noqa: E402
+from task_store import TaskStore, current_task_id, progress  # noqa: E402
 from ui_model import BackendClient, BackendError  # noqa: E402
 
 from flask import Flask, jsonify, request  # noqa: E402
+from werkzeug.exceptions import HTTPException  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# 创建实例的并发串行化 + 请求幂等
+# ---------------------------------------------------------------------------
+# 前端在传输层超时后会重试；若后台其实已经建好实例，重试会再建一个。
+# 用「适配器串行锁 + requestId 结果缓存」保证同一逻辑请求最多执行一次。
+_create_cache_lock = threading.Lock()
+_create_cache = {}
+_CREATE_CACHE_TTL = 120.0
+_create_locks = {}
+_create_locks_guard = threading.Lock()
+
+
+def _create_cache_get(key):
+    if not key:
+        return None
+    now = time.time()
+    with _create_cache_lock:
+        item = _create_cache.get(key)
+        if item and item[0] > now:
+            return item[1]
+        if item:
+            _create_cache.pop(key, None)
+    return None
+
+
+def _create_cache_put(key, value):
+    if not key:
+        return
+    now = time.time()
+    with _create_cache_lock:
+        for stale in [k for k, (exp, _) in _create_cache.items() if exp <= now]:
+            _create_cache.pop(stale, None)
+        _create_cache[key] = (now + _CREATE_CACHE_TTL, value)
+
+
+def _adapter_create_lock(adapter_id):
+    with _create_locks_guard:
+        lock = _create_locks.get(adapter_id)
+        if lock is None:
+            lock = threading.Lock()
+            _create_locks[adapter_id] = lock
+        return lock
 
 
 # ---------------------------------------------------------------------------
@@ -133,8 +186,31 @@ def _adapter_missing(adapter_id: str) -> dict:
 # Flask 应用
 # ---------------------------------------------------------------------------
 
-def create_app() -> Flask:
+_TASK_STAGES = {
+    'doctor': '检查应用环境', 'profiles': '读取实例列表',
+    'create_profile': '等待创建实例', 'open_profile': '启动并验证实例',
+    'open_default_instance': '打开系统默认实例', 'stop_profile': '停止实例',
+    'remove_profile': '删除实例', 'update_check': '检查更新',
+    'update_prepare': '准备更新', 'update_apply': '提交更新到启动器',
+}
+
+
+def _task_path():
+    base = os.environ.get('LOCALAPPDATA') or os.environ.get('USERPROFILE') or Path.home()
+    return Path(os.environ.get('MINDMUX_TASK_DIR') or Path(base) / 'MindMux' / 'tasks') / 'tasks.sqlite3'
+
+
+def create_app(task_path=None) -> Flask:
     app = Flask(__name__)
+    store = None
+    store_lock = threading.Lock()
+
+    def tasks():
+        nonlocal store
+        with store_lock:
+            if store is None:
+                store = TaskStore(task_path or _task_path())
+            return store
     try:
         app.json.ensure_ascii = False
     except Exception:
@@ -185,6 +261,79 @@ def create_app() -> Flask:
     def health():
         return jsonify({"ok": True, "app": model.APP_TITLE})
 
+    @app.post('/api/tasks')
+    def submit_task():
+        def invalid():
+            return _json_error('invalid_task', '任务参数无效', '请检查操作类型、请求标识和参数。')
+
+        if not request.is_json or (request.content_length or 0) > 16384:
+            return invalid()
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return invalid()
+        key, method, path = (data.get(k) for k in ('requestId', 'method', 'path'))
+        if not isinstance(key, str) or not re.fullmatch(r'[a-zA-Z0-9_.:-]{1,128}', key):
+            return invalid()
+        if method not in ('GET', 'POST', 'DELETE') or not isinstance(path, str):
+            return invalid()
+        route, sep, query = path.partition('?')
+        if not route.startswith('/api/') or len(route) > 512:
+            return invalid()
+        # Resolve only known local views. Never forward caller URLs or inherit request context.
+        try:
+            operation, args = app.url_map.bind('localhost').match(route, method=method)
+        except HTTPException:
+            return invalid()
+        if operation not in _TASK_STAGES:
+            return invalid()
+        if 'adapter_id' in args and not adapter_model.ADAPTER_ID_RE.fullmatch(args['adapter_id']):
+            return invalid()
+        if 'pid' in args and not model.is_valid_profile_id(args['pid']):
+            return invalid()
+        if sep and (operation != 'update_check' or query not in ('force=1', 'force=0')):
+            return invalid()
+        body = data.get('body')
+        if operation == 'create_profile':
+            if (not isinstance(body, dict) or set(body) - {'label', 'launch', 'requestId'}
+                    or not isinstance(body.get('label'), str)
+                    or not isinstance(body.get('launch', False), bool)
+                    or body.get('requestId', key) != key):
+                return invalid()
+            args['data'] = dict(body, requestId=key, launch=body.get('launch', False))
+        elif body is not None and body != {}:
+            return invalid()
+        if operation == 'update_check':
+            args['force'] = query == 'force=1'
+        canonical = json.dumps([operation, args], sort_keys=True).encode()
+        fingerprint = hashlib.sha256(canonical).hexdigest()
+
+        def run():
+            with app.app_context():
+                progress(_TASK_STAGES[operation])
+                return app.view_functions[operation](**args).get_json()
+
+        return jsonify(tasks().submit(key, operation, fingerprint, run))
+
+    @app.get('/api/tasks')
+    def recent_tasks():
+        return jsonify(ok=True, tasks=tasks().recent())
+
+    @app.get('/api/tasks/<task_id>', defaults={'logs': False})
+    @app.get('/api/tasks/<task_id>/logs', defaults={'logs': True})
+    def task_detail(task_id, logs):
+        task = tasks().get(task_id)
+        if task is None:
+            return _json_error('task_not_found', '任务不存在', '任务不存在或记录已过期。')
+        if not logs:
+            return jsonify(task)
+        events = tasks().events(task_id)
+        if task['operation'] == 'update_apply':
+            # A second apply may acknowledge a transaction already handed off by another task.
+            owner = (task.get('result') or {}).get('taskId') or task_id
+            events.extend(dict(event, source='launcher') for event in updater.launcher_events(owner))
+            events.sort(key=lambda event: event['time'])
+        return jsonify(ok=True, events=events)
+
     # -- 版本与自助升级（只由用户触发访问外网；替换/回滚在启动器里做） ----------
     def _update_error(exc):
         if isinstance(exc, updater.UpdateError):
@@ -207,8 +356,9 @@ def create_app() -> Flask:
         return jsonify(updater.update_status())
 
     @app.get("/api/update/check")
-    def update_check():
-        force = str(request.args.get("force", "")).strip().lower() in ("1", "true")
+    def update_check(force=None):
+        if force is None:
+            force = str(request.args.get("force", "")).strip().lower() in ("1", "true")
         try:
             return jsonify(updater.check_update(force))
         except Exception as exc:  # noqa: BLE001
@@ -331,67 +481,90 @@ def create_app() -> Flask:
             return jsonify({"ok": False, "error": _error(exc, adapter.name)})
 
     @app.post("/api/adapters/<adapter_id>/profiles")
-    def create_profile(adapter_id: str):
+    def create_profile(adapter_id: str, data=None):
         adapter = _find_adapter(adapter_id)
         if adapter is None:
             return jsonify(_adapter_missing(adapter_id))
-        data = request.get_json(silent=True) or {}
+        if data is None:
+            data = request.get_json(silent=True) or {}
         launch = bool(data.get("launch"))
+        request_id = str(data.get("requestId") or "").strip()[:128]
+        cache_key = ("%s:%s" % (adapter_id, request_id)) if request_id and not current_task_id() else ""
         try:
             label = model.validate_label(data.get("label", ""))
         except model.LabelError as exc:
             return jsonify({"ok": False, "error": _error(exc)})
-        client = _client(adapter)
-        try:
-            listed = client.list_profiles()
-        except BackendError as exc:
-            return jsonify({"ok": False, "error": _error(exc, adapter.name)})
-        raw = listed.get("profiles") if isinstance(listed, dict) else []
-        existing = model.collect_existing_ids(client.root, raw if isinstance(raw, list) else [])
-        try:
-            pid = model.generate_profile_id(existing)
-        except Exception as exc:  # noqa: BLE001
-            return jsonify({"ok": False, "error": _error(exc)})
-        try:
-            client.prepare(pid)
-        except BackendError as exc:
-            return jsonify({"ok": False, "error": _error(exc, adapter.name)})
-        try:
-            model.write_profile_meta(client.root, pid, model.new_profile_meta(label))
-        except Exception as exc:  # noqa: BLE001
-            # 与旧界面一致：元数据写入失败必须回滚刚建出的东西
+        # 同一适配器的创建串行化：并发点击不会各自生成随机实例名而建出重复实例。
+        with _adapter_create_lock(adapter_id):
+            cached = _create_cache_get(cache_key)
+            if cached is not None:
+                return jsonify(cached)
+            progress('检查已有实例')
+            client = _client(adapter)
             try:
-                model.remove_profile_meta(client.root, pid)
-            except Exception:
-                pass
-            try:
-                client.remove(pid)
-            except Exception:
-                pass
-            detail = model.error_detail("metadata_failed", str(exc))
-            return jsonify({"ok": False, "error": {
-                "code": "metadata_failed",
-                "message": str(exc),
-                "friendly": model.friendly_error("metadata_failed", adapter.name),
-                "detail": detail,
-            }})
-        launch_result = None
-        if launch:
-            try:
-                result = client.launch(pid)
-                launch_result = {
-                    "ok": True,
-                    "status": result.get("status", "started"),
-                    "pid": result.get("pid"),
-                    "verified": bool(result.get("verified")),
-                    "name": pid,
-                }
+                listed = client.list_profiles()
             except BackendError as exc:
-                launch_result = {"ok": False, "error": _error(exc, adapter.name)}
+                return jsonify({"ok": False, "error": _error(exc, adapter.name)})
+            raw = listed.get("profiles") if isinstance(listed, dict) else []
+            existing = model.collect_existing_ids(client.root, raw if isinstance(raw, list) else [])
+            try:
+                pid = model.generate_profile_id(existing)
             except Exception as exc:  # noqa: BLE001
-                traceback.print_exc()
-                launch_result = {"ok": False, "error": _error(exc, adapter.name)}
-        return jsonify({"ok": True, "pid": pid, "label": label, "launch": launch_result})
+                return jsonify({"ok": False, "error": _error(exc)})
+            try:
+                progress('创建实例目录')
+                client.prepare(pid)
+            except BackendError as exc:
+                return jsonify({"ok": False, "error": _error(exc, adapter.name)})
+            try:
+                progress('保存实例信息')
+                model.write_profile_meta(client.root, pid, model.new_profile_meta(label))
+            except Exception as exc:  # noqa: BLE001
+                # 与旧界面一致：元数据写入失败必须回滚刚建出的东西；
+                # 补偿清理若也失败，要如实告诉用户，而不是静默吞掉。
+                cleanup_errors = []
+                try:
+                    model.remove_profile_meta(client.root, pid)
+                except Exception as meta_exc:  # noqa: BLE001
+                    cleanup_errors.append("删除元数据失败：%s" % meta_exc)
+                try:
+                    client.remove(pid)
+                except Exception as remove_exc:  # noqa: BLE001
+                    cleanup_errors.append("删除实例失败：%s" % remove_exc)
+                detail = model.error_detail("metadata_failed", str(exc))
+                if cleanup_errors:
+                    detail = ("%s\n补偿清理未完全成功：%s；实例 %s 可能残留，请在列表中确认后手动删除。"
+                              % (detail, "；".join(cleanup_errors), pid)).strip()
+                return jsonify({"ok": False, "error": {
+                    "code": "metadata_failed",
+                    "message": str(exc),
+                    "friendly": model.friendly_error("metadata_failed", adapter.name),
+                    "detail": detail,
+                    "createdId": pid,
+                    "cleanupIncomplete": bool(cleanup_errors),
+                }})
+            launch_result = None
+            if launch:
+                try:
+                    progress('启动并验证新实例')
+                    result = client.launch(pid)
+                    launch_result = {
+                        "ok": True,
+                        "status": result.get("status", "started"),
+                        "pid": result.get("pid"),
+                        "verified": bool(result.get("verified")),
+                        "name": pid,
+                    }
+                except BackendError as exc:
+                    launch_result = {"ok": False, "error": _error(exc, adapter.name)}
+                except Exception as exc:  # noqa: BLE001
+                    traceback.print_exc()
+                    launch_result = {"ok": False, "error": _error(exc, adapter.name)}
+            payload = {"ok": True, "pid": pid, "label": label, "launch": launch_result}
+            if request_id:
+                payload["requestId"] = request_id
+            _create_cache_put(cache_key, payload)
+            return jsonify(payload)
 
     @app.post("/api/adapters/<adapter_id>/profiles/<pid>/open")
     def open_profile(adapter_id: str, pid: str):
@@ -518,16 +691,35 @@ def create_app() -> Flask:
     return app
 
 
+def _mark_applied_when_ready(host: str, port: int) -> None:
+    """等桥接服务真正能响应 /api/health 之后，才写「新版本启动成功」标记。
+
+    之前在主程序入口处直接写 applied.json：那时 Flask 还没监听，任何后续初始化
+    失败都会被启动器误判成更新成功。改为健康检查通过后再写。
+    """
+    def worker():
+        url = "http://%s:%d/api/health" % (host, port)
+        deadline = time.time() + 20.0
+        while time.time() < deadline:
+            try:
+                with urllib.request.urlopen(url, timeout=1.5) as resp:
+                    if resp.status == 200:
+                        updater.record_startup_success()
+                        return
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(0.2)
+
+    threading.Thread(target=worker, name="mindmux-update-ready", daemon=True).start()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="MindMux 本地桥接服务")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=17890)
     args = parser.parse_args(argv)
-    try:
-        updater.record_startup_success()
-    except Exception:
-        traceback.print_exc()
     app = create_app()
+    _mark_applied_when_ready(args.host, args.port)
     print("MINDMUX_BRIDGE_READY http://%s:%d" % (args.host, args.port), flush=True)
     app.run(host=args.host, port=args.port, threaded=True, debug=False, use_reloader=False)
     return 0

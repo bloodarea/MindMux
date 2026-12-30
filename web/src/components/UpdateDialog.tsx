@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
   Dialog,
@@ -21,7 +21,7 @@ import {
 
 type Phase =
   | { kind: "checking" }
-  | { kind: "error"; title: string; message: string; retry: "check" | "prepare" | "apply" }
+  | { kind: "error"; title: string; message: string; retry: "check" | "prepare" | "apply" | "restart" }
   | { kind: "ready"; result: UpdateCheckResult }
   | { kind: "preparing" }
   | { kind: "prepared"; version: string; currentVersion: string; resumed: boolean }
@@ -32,14 +32,20 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [phase, setPhase] = useState<Phase>({ kind: "checking" });
   const [status, setStatus] = useState<UpdateStatusResult | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [stage, setStage] = useState("");
+  // 请求序号：任何新动作都让旧请求的返回失效，避免慢返回覆盖已推进的状态
+  // （例如本地 status 先到、用户已点应用，较慢的远程检查随后又把界面设回 ready）。
+  const runIdRef = useRef(0);
+  const isActive = (runId: number) => runIdRef.current === runId;
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
+    const runId = ++runIdRef.current;
     setPhase({ kind: "checking" });
+    setStage("");
     setStatus(null);
     getUpdateStatus().then((info) => {
-      if (cancelled) return;
+      if (!isActive(runId)) return;
       setStatus(info);
       if (info.ok && info.state === "ready" && info.version) {
         setPhase({
@@ -50,8 +56,8 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
         });
       }
     });
-    checkUpdate(true).then((result) => {
-      if (cancelled) return;
+    checkUpdate(true, (text) => { if (isActive(runId)) setStage(text); }).then((result) => {
+      if (!isActive(runId)) return;
       if (!result.ok) {
         setPhase((prev) =>
           prev.kind === "prepared"
@@ -68,13 +74,18 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
       });
     });
     return () => {
-      cancelled = true;
+      // 关闭弹窗时让所有在途请求失效。
+      runIdRef.current += 1;
     };
   }, [open, attempt]);
 
   const runPrepare = async () => {
+    const runId = ++runIdRef.current;
+    const current = phase.kind === "ready" ? phase.result.currentVersion || "" : "";
     setPhase({ kind: "preparing" });
-    const result = await prepareUpdate();
+    setStage("");
+    const result = await prepareUpdate((text) => { if (isActive(runId)) setStage(text); });
+    if (!isActive(runId)) return;
     if (!result.ok || !result.version) {
       setPhase({
         kind: "error",
@@ -84,31 +95,48 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
       });
       return;
     }
-    const current = phase.kind === "ready" ? phase.result.currentVersion || "" : "";
     setPhase({ kind: "prepared", version: result.version, currentVersion: current, resumed: false });
   };
 
+  const requestWindowClose = async (): Promise<boolean> => {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().close();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const failRestart = () => {
+    setPhase({
+      kind: "error",
+      title: "无法自动重启",
+      message: "更新已准备就绪；请点击重试重新关闭窗口，或手动关闭并重新打开 MindMux.exe 完成更新。",
+      retry: "restart",
+    });
+  };
+
   const runApply = async (version: string) => {
+    const runId = ++runIdRef.current;
     setPhase({ kind: "applying", version });
-    const result = await applyUpdate();
+    setStage("");
+    const result = await applyUpdate((text) => { if (isActive(runId)) setStage(text); });
+    if (!isActive(runId)) return;
     if (!result.ok) {
       setPhase({ kind: "error", title: "应用更新失败", message: errorText(result.error), retry: "apply" });
       return;
     }
     // 关闭窗口 → Tauri 退出 → MindMux.exe 启动器替换文件并重启新版本。
+    setStage("更新已提交，正在重启…");
     window.setTimeout(async () => {
-      try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        await getCurrentWindow().close();
-      } catch {
-        setPhase({
-          kind: "error",
-          title: "无法自动重启",
-          message: "更新已准备就绪；请手动关闭并重新打开 MindMux.exe 完成更新。",
-          retry: "apply",
-        });
-      }
+      if (!(await requestWindowClose())) failRestart();
     }, 700);
+  };
+
+  // 更新已经提交，只需再试一次关闭窗口；不要重复调用 apply（后台已进入应用态）。
+  const runRestart = async () => {
+    if (!(await requestWindowClose())) failRestart();
   };
 
   const closeable = phase.kind !== "applying";
@@ -116,7 +144,14 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
   const failureReason = failure?.reason || failure?.error || "";
 
   const footer = (() => {
-    if (phase.kind === "checking" || phase.kind === "preparing" || phase.kind === "applying") return null;
+    if (phase.kind === "applying") return null;
+    if (phase.kind === "checking" || phase.kind === "preparing") {
+      return (
+        <Button variant="outline" onClick={onClose}>
+          关闭
+        </Button>
+      );
+    }
     if (phase.kind === "prepared") {
       return (
         <>
@@ -146,6 +181,7 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
             onClick={() => {
               if (phase.retry === "check") setAttempt((n) => n + 1);
               else if (phase.retry === "prepare") void runPrepare();
+              else if (phase.retry === "restart") void runRestart();
               else {
                 const v = status?.version;
                 if (v) void runApply(v);
@@ -168,7 +204,7 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
         if (!next && closeable) onClose();
       }}
     >
-      <DialogContent className="max-w-lg" zIndex="alert">
+      <DialogContent className="max-w-sm" zIndex="alert">
         <DialogHeader>
           <DialogTitle>
             {phase.kind === "checking" && "检测更新"}
@@ -183,7 +219,7 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 px-6 pb-1 text-body text-fg-2">
+        <div className="min-h-[76px] space-y-3 px-6 pb-1 text-body text-fg-2">
           {failureReason && (
             <div className="rounded-panel bg-danger-soft px-3 py-2 text-caption text-danger-text">
               <div>上次更新失败，已回滚到原版本：{failureReason}</div>
@@ -193,11 +229,10 @@ export function UpdateDialog({ open, onClose }: { open: boolean; onClose: () => 
             </div>
           )}
           {(phase.kind === "checking" || phase.kind === "preparing" || phase.kind === "applying") && (
-            <div className="flex items-center gap-2 text-body">
+            <div role="status" className="flex items-center gap-2 text-body">
               <Loader2 className="h-4 w-4 animate-spin" />
-              {phase.kind === "checking" && "正在向 GitHub Releases 查询最新版本…"}
-              {phase.kind === "preparing" && "正在下载更新包并校验 SHA256…"}
-              {phase.kind === "applying" && "更新包已确认，正在重启；完成后会运行新版本。"}
+              {stage || (phase.kind === "checking" ? "正在向 GitHub Releases 查询最新版本…"
+                : phase.kind === "preparing" ? "正在提交更新准备任务…" : "正在提交更新…")}
             </div>
           )}
           {phase.kind === "error" && (
